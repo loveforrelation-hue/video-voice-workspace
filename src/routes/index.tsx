@@ -83,6 +83,8 @@ function Index() {
   const [font, setFont] = useState(16);
   const [tab, setTab] = useState<"story" | "transcript" | "summary" | "keywords" | "stats">("story");
   const [cur, setCur] = useState(0);
+  const [trOpen, setTrOpen] = useState(false);
+  const [trQ, setTrQ] = useState("");
   const [hist, setHist] = useState<HistItem[]>([]);
   const player = useRef<any>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -223,13 +225,28 @@ function Index() {
                 {([["story", "Full Story", Type], ["transcript", "Timestamps", AlignLeft], ["summary", "Smart Summary", Sparkles], ["keywords", "Keywords", Hash], ["stats", "Stats", ListOrdered]] as const).map(([k, l, I]) => (
                   <button key={k} onClick={() => setTab(k)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
                 ))}
+                <div className="relative ml-auto shrink-0">
+                  <button onClick={() => { setTrOpen((o) => !o); setTrQ(""); }} className="flex items-center gap-1.5 rounded-lg bg-linear-to-r from-primary to-fuchsia-500 px-3 py-2 text-sm font-bold text-white shadow-md ring-2 ring-primary/30 hover:opacity-90">
+                    <Languages className="h-4 w-4" />{m.isPending ? "Translating…" : "TRANSLATE"}
+                  </button>
+                </div>
               </div>
+              {trOpen && (
+                <div className="border-b border-border bg-muted/40 p-3">
+                  <input autoFocus value={trQ} onChange={(e) => setTrQ(e.target.value)} placeholder="Search a language…" aria-label="Search a language" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
+                  <div className="mt-2 grid max-h-60 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
+                    {data.translatable.filter((t) => t.name.toLowerCase().includes(trQ.toLowerCase()) || t.code.toLowerCase().startsWith(trQ.toLowerCase())).map((t) => (
+                      <button key={t.code} onClick={() => { setTrOpen(false); run(data.videoId, undefined, t.code); }} className={`truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-primary/10 hover:text-primary ${data.lang === t.code ? "bg-primary/10 font-semibold text-primary" : ""}`}>{t.name}</button>
+                    ))}
+                    {!data.translatable.length && <p className="col-span-full text-sm text-muted-foreground">Translation isn't available for this video.</p>}
+                  </div>
+                </div>
+              )}
 
               {tab === "story" && (
                 <div>
-                  <div className="grid grid-cols-[minmax(0,1fr)_auto] overflow-hidden border-b border-border">
+                  <div className="grid overflow-hidden border-b border-border">
                     <button onClick={() => copy(story, "Full story copied!")} className="flex items-center justify-center gap-2 bg-primary py-3 text-base font-bold text-primary-foreground hover:opacity-90"><Copy className="h-5 w-5" />Copy</button>
-                    <button onClick={() => setTab("transcript")} className="flex items-center gap-2 bg-primary/10 px-4 text-sm font-semibold text-primary hover:bg-primary/20"><Clock className="h-4 w-4" />Timestamp OFF</button>
                   </div>
                   <p className="max-h-[70vh] overflow-y-auto p-4 leading-relaxed" style={{ fontSize: font + 2 }}>{story}</p>
                 </div>
