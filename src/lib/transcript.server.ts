@@ -1,0 +1,63 @@
+export type Segment = { start: number; dur: number; text: string };
+export type Track = { code: string; name: string; auto: boolean; url: string };
+export type TranscriptResult =
+  | { ok: true; videoId: string; title: string; author: string; lengthSeconds: number; views: number; tracks: { code: string; name: string; auto: boolean }[]; translatable: { code: string; name: string }[]; lang: string; segments: Segment[] }
+  | { ok: false; error: string };
+
+function decode(s: string) {
+  return s
+    .replace(/<[^>]+>/g, "")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, " ").trim();
+}
+
+export function parseXml(xml: string): Segment[] {
+  const out: Segment[] = [];
+  const p = /<p t="(\d+)"(?: d="(\d+)")?[^>]*>([\s\S]*?)<\/p>/g;
+  let m: RegExpExecArray | null;
+  while ((m = p.exec(xml))) {
+    const text = decode(m[3] ?? "");
+    if (text) out.push({ start: Number(m[1]) / 1000, dur: Number(m[2] ?? 0) / 1000, text });
+  }
+  if (out.length) return out;
+  const t = /<text start="([\d.]+)"(?: dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g;
+  while ((m = t.exec(xml))) {
+    const text = decode(m[3] ?? "");
+    if (text) out.push({ start: Number(m[1]), dur: Number(m[2] ?? 0), text });
+  }
+  return out;
+}
+
+export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
+  try {
+    const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)" },
+      body: JSON.stringify({ context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en" } }, videoId }),
+    });
+    const j = (await r.json()) as any;
+    if (j?.playabilityStatus?.status !== "OK") return { ok: false, error: "Video not found ya private hai." };
+    const raw = (j.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []) as any[];
+    if (!raw.length) return { ok: false, error: "Is video me captions/transcript available nahi hai." };
+    const tracks: Track[] = raw.map((t) => ({ code: String(t.languageCode), name: String(t.name?.runs?.[0]?.text ?? t.name?.simpleText ?? t.languageCode), auto: t.kind === "asr", url: String(t.baseUrl) }));
+    const translatable = ((j.captions?.playerCaptionsTracklistRenderer?.translationLanguages ?? []) as any[]).map((l) => ({ code: String(l.languageCode), name: String(l.languageName?.runs?.[0]?.text ?? l.languageName?.simpleText ?? l.languageCode) }));
+    const track = tracks.find((t) => t.code === lang) ?? tracks.find((t) => !t.auto) ?? tracks[0]!;
+    let url = track.url;
+    if (tlang) url += `&tlang=${encodeURIComponent(tlang)}`;
+    const xml = await (await fetch(url)).text();
+    const segments = parseXml(xml);
+    if (!segments.length) return { ok: false, error: "Transcript load nahi ho paya, dobara try karein." };
+    const d = j.videoDetails ?? {};
+    return {
+      ok: true, videoId, title: String(d.title ?? ""), author: String(d.author ?? ""),
+      lengthSeconds: Number(d.lengthSeconds ?? 0), views: Number(d.viewCount ?? 0),
+      tracks: tracks.map(({ code, name, auto }) => ({ code, name, auto })), translatable,
+      lang: tlang ?? track.code, segments,
+    };
+  } catch (e) {
+    console.error(e);
+    return { ok: false, error: "YouTube se connect nahi ho paya. Thodi der baad try karein." };
+  }
+}

@@ -28,3 +28,6 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+- Transcripts are fetched server-side via YouTube's innertube player API (ANDROID client) in src/lib/transcript.server.ts — why: browser fetch is CORS-blocked and the web client often lacks caption URLs.
+- Transcript analysis (summary, keywords, exports) runs client-side in src/lib/transcript-utils.ts — why: fast, free, no AI cost.
