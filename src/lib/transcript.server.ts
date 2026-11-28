@@ -38,17 +38,21 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       body: JSON.stringify({ context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en" } }, videoId }),
     });
     const j = (await r.json()) as any;
-    if (j?.playabilityStatus?.status !== "OK") return { ok: false, error: "Video not found ya private hai." };
+    if (j?.playabilityStatus?.status !== "OK") return { ok: false, error: "This video was not found or is private." };
     const raw = (j.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []) as any[];
-    if (!raw.length) return { ok: false, error: "Is video me captions/transcript available nahi hai." };
+    if (!raw.length) return { ok: false, error: "This video has no captions or transcript available." };
     const tracks: Track[] = raw.map((t) => ({ code: String(t.languageCode), name: String(t.name?.runs?.[0]?.text ?? t.name?.simpleText ?? t.languageCode), auto: t.kind === "asr", url: String(t.baseUrl) }));
     const translatable = ((j.captions?.playerCaptionsTracklistRenderer?.translationLanguages ?? []) as any[]).map((l) => ({ code: String(l.languageCode), name: String(l.languageName?.runs?.[0]?.text ?? l.languageName?.simpleText ?? l.languageCode) }));
-    const track = tracks.find((t) => t.code === lang) ?? tracks.find((t) => !t.auto) ?? tracks[0]!;
+    // Auto-detect the spoken language: YouTube's auto-generated (asr) track is in the video's own language.
+    const spoken = tracks.find((t) => t.auto)?.code;
+    const track = tracks.find((t) => t.code === lang)
+      ?? (spoken ? tracks.find((t) => t.code === spoken && !t.auto) ?? tracks.find((t) => t.code === spoken) : undefined)
+      ?? tracks.find((t) => !t.auto) ?? tracks[0]!;
     let url = track.url;
     if (tlang) url += `&tlang=${encodeURIComponent(tlang)}`;
     const xml = await (await fetch(url)).text();
     const segments = parseXml(xml);
-    if (!segments.length) return { ok: false, error: "Transcript load nahi ho paya, dobara try karein." };
+    if (!segments.length) return { ok: false, error: "The transcript could not be loaded. Please try again." };
     const d = j.videoDetails ?? {};
     return {
       ok: true, videoId, title: String(d.title ?? ""), author: String(d.author ?? ""),
@@ -58,6 +62,6 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
     };
   } catch (e) {
     console.error(e);
-    return { ok: false, error: "YouTube se connect nahi ho paya. Thodi der baad try karein." };
+    return { ok: false, error: "Could not connect to YouTube. Please try again in a moment." };
   }
 }

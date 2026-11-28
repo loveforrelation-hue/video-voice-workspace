@@ -31,3 +31,7 @@ use the editor.
 
 - Transcripts are fetched server-side via YouTube's innertube player API (ANDROID client) in src/lib/transcript.server.ts — why: browser fetch is CORS-blocked and the web client often lacks caption URLs.
 - Transcript analysis (summary, keywords, exports) runs client-side in src/lib/transcript-utils.ts — why: fast, free, no AI cost.
+- Site header/footer live in src/components/SiteLayout.tsx and wrap every route from __root.tsx — why: one shared nav for tool, blog and info pages.
+- Blog posts and categories are static data in src/lib/blog.ts — why: no backend needed; add posts there.
+- Transcript defaults to the video's spoken language (the auto-generated track's language) unless the user picks one — why: auto language detection.
+- All UI copy is English — why: user request.

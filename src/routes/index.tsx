@@ -4,8 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Search, Copy, Download, Clock, Languages, Sparkles, History, Moon, Sun, Link2, Printer,
-  ClipboardPaste, Type, AlignLeft, ListOrdered, Hash, Play, Trash2, Loader2, FileText, Zap,
+  Search, Copy, Download, Clock, Languages, Sparkles, History, Link2, Printer,
+  ClipboardPaste, Type, AlignLeft, ListOrdered, Hash, Play, Trash2, Loader2, Zap,
 } from "lucide-react";
 import { getTranscript } from "@/lib/transcript.functions";
 import {
@@ -28,6 +28,12 @@ export const Route = createFileRoute("/")({
         "@context": "https://schema.org", "@type": "WebApplication", name: "TubeScript",
         applicationCategory: "UtilitiesApplication", operatingSystem: "Any",
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      }),
+    }, {
+      type: "application/ld+json",
+      children: JSON.stringify({
+        "@context": "https://schema.org", "@type": "FAQPage",
+        mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })),
       }),
     }],
   }),
@@ -53,11 +59,16 @@ function Highlight({ text, q }: { text: string; q: string }) {
 }
 
 const FAQ = [
-  ["YouTube transcript kaise nikale?", "Video ka link upar box me paste karo aur 'Get Transcript' dabao. Transcript turant aa jayega, timestamps ke saath."],
-  ["Kya ye free hai?", "Haan, 100% free. Koi signup ya limit nahi."],
-  ["Kya main transcript translate kar sakta hoon?", "Haan, Translate dropdown se 100+ languages me translate karo, jaise Hindi, English, Spanish."],
-  ["Kaun se formats me download hota hai?", "TXT, SRT, VTT (subtitles), CSV, JSON aur Markdown."],
-  ["Shorts aur live videos chalenge?", "Haan, jab tak video me captions (auto ya manual) available hain."],
+  ["How do I get the transcript of a YouTube video?", "Paste the video link into the box above and click 'Get Transcript'. The full transcript appears in seconds, with timestamps."],
+  ["Is TubeScript free to use?", "Yes, it is 100% free. There is no signup, no account and no daily limit."],
+  ["Does it detect the video's language automatically?", "Yes. TubeScript loads the transcript in the language spoken in the video. You can switch to any other caption language or translation from the dropdowns."],
+  ["Can I translate a YouTube transcript?", "Yes. Use the 'Translate to' dropdown to translate the transcript into 100+ languages such as English, Hindi, Spanish, French and Arabic."],
+  ["Which download formats are supported?", "You can download TXT, SRT and VTT subtitle files, CSV, JSON and Markdown with clickable timestamps."],
+  ["Does it work with YouTube Shorts and live streams?", "Yes, as long as the video has captions, either auto-generated or uploaded by the creator."],
+  ["Why does a video show no transcript?", "Some videos have captions turned off by the creator, are private, or are too new for YouTube to generate auto-captions. In those cases no transcript is available."],
+  ["Can I jump to a specific part of the video?", "Yes. Click any line or timestamp and the video player jumps to that moment. The current line is highlighted as the video plays."],
+  ["Can I use transcripts for blog posts or notes?", "Yes. Use Paragraph view and Copy all to get clean text, or the Smart Summary and Keywords tabs to pull out key points and tags."],
+  ["Is my data stored anywhere?", "No. Your recent videos are saved only in your own browser, and you can clear them at any time."],
 ];
 
 function Index() {
@@ -72,7 +83,6 @@ function Index() {
   const [font, setFont] = useState(16);
   const [tab, setTab] = useState<"transcript" | "summary" | "keywords" | "stats">("transcript");
   const [cur, setCur] = useState(0);
-  const [dark, setDark] = useState(false);
   const [hist, setHist] = useState<HistItem[]>([]);
   const player = useRef<any>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -86,23 +96,21 @@ function Index() {
       setHist(h); localStorage.setItem("ts-hist", JSON.stringify(h));
       history.replaceState(null, "", `?v=${r.videoId}`);
     },
-    onError: () => toast.error("Kuch galat ho gaya, dobara try karein."),
+    onError: () => toast.error("Something went wrong. Please try again."),
   });
 
   const run = (input = url, lang?: string, tlang?: string) => {
     const id = extractVideoId(input);
-    if (!id) { toast.error("Valid YouTube link ya video ID daalein"); return; }
+    if (!id) { toast.error("Please enter a valid YouTube link or video ID"); return; }
     m.mutate({ videoId: id, ...(lang ? { lang } : {}), ...(tlang ? { tlang } : {}) });
   };
 
   useEffect(() => {
     try { setHist(JSON.parse(localStorage.getItem("ts-hist") ?? "[]")); } catch { /* ignore */ }
-    const d = localStorage.getItem("ts-dark") === "1"; setDark(d);
     const v = new URLSearchParams(location.search).get("v");
     if (v) { setUrl(`https://youtu.be/${v}`); run(v); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
 
   // YouTube player for sync
   useEffect(() => {
@@ -155,22 +163,16 @@ function Index() {
   const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`;
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <header className="border-b border-border">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-          <a href="/" className="flex items-center gap-2 font-display text-xl font-bold"><span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-primary-foreground"><FileText className="h-4 w-4" /></span>TubeScript</a>
-          <button aria-label="Toggle dark mode" className={btn} onClick={() => { setDark(!dark); localStorage.setItem("ts-dark", dark ? "0" : "1"); }}>{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
-        </div>
-      </header>
+    <div className="bg-background text-foreground">
 
       <main className="mx-auto max-w-7xl px-4">
         <section className="py-10 text-center md:py-14">
           <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold text-primary"><Zap className="h-3.5 w-3.5" />Free • No signup • 100+ languages</p>
           <h1 className="font-display text-4xl font-bold tracking-tight md:text-6xl">YouTube Transcript <span className="text-primary">Generator</span></h1>
-          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">Kisi bhi YouTube video ka transcript seconds me. Search karo, translate karo, summary dekho aur SRT/TXT me download karo.</p>
+          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">Get the transcript of any YouTube video in seconds. Search it, translate it, read a smart summary and download it as SRT or TXT.</p>
           <form className="mx-auto mt-8 flex max-w-3xl flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-(--shadow-elegant) sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(); }}>
-            <input aria-label="YouTube URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="YouTube link paste karein… (watch, youtu.be, shorts, live)" className="min-w-0 flex-1 bg-transparent px-4 py-3 text-base outline-hidden placeholder:text-muted-foreground" />
-            <button type="button" className={btn} onClick={async () => { try { const t = await navigator.clipboard.readText(); setUrl(t); run(t); } catch { toast.error("Clipboard access nahi mila"); } }}><ClipboardPaste className="h-4 w-4" />Paste</button>
+            <input aria-label="YouTube URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste a YouTube link… (watch, youtu.be, shorts, live)" className="min-w-0 flex-1 bg-transparent px-4 py-3 text-base outline-hidden placeholder:text-muted-foreground" />
+            <button type="button" className={btn} onClick={async () => { try { const t = await navigator.clipboard.readText(); setUrl(t); run(t); } catch { toast.error("Clipboard access was denied"); } }}><ClipboardPaste className="h-4 w-4" />Paste</button>
             <button type="submit" disabled={m.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-60">{m.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Get Transcript</button>
           </form>
           {hist.length > 0 && !data && (
@@ -227,7 +229,7 @@ function Index() {
                   <div className="space-y-3 border-b border-border p-3">
                     <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3">
                       <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <input aria-label="Search transcript" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Transcript me search karein…" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-hidden" />
+                      <input aria-label="Search transcript" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search in transcript…" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-hidden" />
                       {q && <span className="shrink-0 text-xs text-muted-foreground">{matches} matches</span>}
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -249,14 +251,14 @@ function Index() {
                         <button aria-label="Copy line" onClick={() => copy(r.text)} className="h-fit text-muted-foreground opacity-60 hover:text-primary hover:opacity-100"><Copy className="h-3.5 w-3.5" /></button>
                       </div>
                     ))}
-                    {!shown.length && <p className="p-6 text-center text-sm text-muted-foreground">Koi match nahi mila.</p>}
+                    {!shown.length && <p className="p-6 text-center text-sm text-muted-foreground">No matches found.</p>}
                   </div>
                 </>
               )}
 
               {tab === "summary" && (
                 <div className="space-y-3 p-4">
-                  <p className="text-sm text-muted-foreground">Video ke sabse important hisse, keywords ke basis par chune gaye. Click karke wahin se dekho.</p>
+                  <p className="text-sm text-muted-foreground">The most important moments of the video, picked by keyword weight. Click any point to watch from there.</p>
                   {summary.map((s, i) => (
                     <button key={i} onClick={() => seek(s.start)} className="block w-full rounded-xl border border-border p-3 text-left hover:border-primary">
                       <span className="font-mono text-xs font-semibold text-primary">{fmtTime(s.start)}</span>
@@ -269,7 +271,7 @@ function Index() {
 
               {tab === "keywords" && (
                 <div className="p-4">
-                  <p className="mb-3 text-sm text-muted-foreground">Sabse jyada bole gaye words. Click karke transcript me search karo.</p>
+                  <p className="mb-3 text-sm text-muted-foreground">The most frequently spoken words. Click one to search for it in the transcript.</p>
                   <div className="flex flex-wrap gap-2">
                     {kws.map((k) => (
                       <button key={k.word} onClick={() => { setQ(k.word); setTab("transcript"); }} className="rounded-full border border-border px-3 py-1.5 hover:border-primary hover:text-primary" style={{ fontSize: 12 + Math.min(10, (k.count / (kws[0]?.count ?? 1)) * 10) }}>
@@ -297,12 +299,12 @@ function Index() {
 
         <section className="grid gap-4 border-t border-border py-14 md:grid-cols-3">
           {[
-            [Zap, "Instant & free", "Link paste karo, transcript seconds me. Koi signup nahi."],
-            [Languages, "100+ languages", "Original captions ya kisi bhi language me translation."],
-            [Play, "Video sync", "Video chalte hi line highlight, kisi bhi line par click karke jump."],
-            [Sparkles, "Smart summary", "Pura video dekhe bina key points samjho."],
+            [Zap, "Instant & free", "Paste a link and get the transcript in seconds. No signup."],
+            [Languages, "100+ languages", "Auto-detected original language, or translate into any language."],
+            [Play, "Video sync", "Lines highlight as the video plays. Click any line to jump."],
+            [Sparkles, "Smart summary", "Understand the key points without watching the whole video."],
             [Download, "6 export formats", "TXT, SRT, VTT, CSV, JSON, Markdown."],
-            [Search, "Search & keywords", "Kuch bhi dhundo, top keywords aur tags ek click me."],
+            [Search, "Search & keywords", "Find anything instantly, plus top keywords and tags in one click."],
           ].map(([I, t, d]) => {
             const Icon = I as typeof Zap;
             return <div key={t as string} className="rounded-2xl border border-border bg-card p-5"><Icon className="h-5 w-5 text-primary" /><h3 className="mt-3 font-display font-bold">{t as string}</h3><p className="mt-1 text-sm text-muted-foreground">{d as string}</p></div>;
@@ -310,13 +312,23 @@ function Index() {
         </section>
 
         <section className="mx-auto max-w-3xl pb-16">
+          <article className="mb-10 rounded-2xl border border-border bg-card p-6 md:p-8">
+            <h2 className="font-display text-2xl font-bold md:text-3xl">Free YouTube Transcript Generator</h2>
+            <p className="mt-3 text-muted-foreground">TubeScript is a fast, free YouTube transcript generator that turns any video into readable, searchable text. Paste a link from a regular video, a Short or a live stream, and the tool pulls the captions in the language spoken in the video, complete with timestamps.</p>
+            <p className="mt-3 text-muted-foreground">Use it to write blog posts and show notes, study lectures, quote interviews, create SEO-friendly descriptions, or make subtitles. Translate the transcript into 100+ languages, read a smart summary, copy top keywords as tags, and download SRT, VTT, TXT, CSV, JSON or Markdown files in one click.</p>
+            <h3 className="mt-5 font-display text-lg font-bold">How to get a YouTube transcript</h3>
+            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
+              <li>Copy the YouTube video link.</li>
+              <li>Paste it into the box at the top and click Get Transcript.</li>
+              <li>Search, translate, copy or download the transcript.</li>
+            </ol>
+          </article>
           <h2 className="mb-6 text-center font-display text-3xl font-bold">Frequently asked questions</h2>
           {FAQ.map(([qq, a]) => (
             <details key={qq} className="mb-2 rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">{qq}</summary><p className="mt-2 text-sm text-muted-foreground">{a}</p></details>
           ))}
         </section>
       </main>
-      <footer className="border-t border-border py-6 text-center text-sm text-muted-foreground">© TubeScript — Free YouTube Transcript Generator</footer>
     </div>
   );
 }
