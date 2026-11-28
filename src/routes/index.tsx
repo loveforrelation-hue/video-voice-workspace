@@ -339,22 +339,34 @@ function Index() {
           })}
         </section>
 
-        <section className="mx-auto max-w-3xl pb-16">
-          <article className="mb-10 rounded-2xl border border-border bg-card p-6 md:p-8">
-            <h2 className="font-display text-2xl font-bold md:text-3xl">Free YouTube Transcript Generator</h2>
-            <p className="mt-3 text-muted-foreground">TubeScript is a fast, free YouTube transcript generator that turns any video into readable, searchable text. Paste a link from a regular video, a Short or a live stream, and the tool pulls the captions in the language spoken in the video, complete with timestamps.</p>
-            <p className="mt-3 text-muted-foreground">Use it to write blog posts and show notes, study lectures, quote interviews, create SEO-friendly descriptions, or make subtitles. Translate the transcript into 100+ languages, read a smart summary, copy top keywords as tags, and download SRT, VTT, TXT, CSV, JSON or Markdown files in one click.</p>
-            <h3 className="mt-5 font-display text-lg font-bold">How to get a YouTube transcript</h3>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
-              <li>Copy the YouTube video link.</li>
-              <li>Paste it into the box at the top and click Get Transcript.</li>
-              <li>Search, translate, copy or download the transcript.</li>
+        <section className="pb-16">
+          <article className="mb-12 rounded-3xl border border-border bg-linear-to-br from-accent/70 via-card to-secondary p-6 font-sans md:p-10 [&_p]:mt-4 [&_p]:leading-relaxed [&_p]:text-muted-foreground [&_h3]:mt-8 [&_h3]:font-display [&_h3]:text-xl [&_h3]:font-bold">
+            <h2 className="font-display text-2xl font-bold md:text-4xl">Free YouTube Transcript Generator</h2>
+            <p>TubeScript is a free YouTube transcript generator that converts any YouTube video into clean, readable and searchable text in seconds. Paste a link from a regular video, a YouTube Short or a live stream, and the tool instantly pulls the captions in the language spoken in the video. There is no sign-up, no software to install and no limit on how many transcripts you can create. Whether you are a student, a content creator, a marketer or a researcher, you get an accurate YouTube video to text conversion right in your browser.</p>
+            <h3>Why use a YouTube transcript generator?</h3>
+            <p>Watching a 40-minute video just to find one quote wastes time. A transcript lets you skim, search and copy exactly what you need. Bloggers turn videos into articles and show notes, teachers and students study lectures faster, journalists quote interviews word for word, and YouTubers reuse their own scripts to write SEO-friendly descriptions, chapters and tags. Transcripts also make video content accessible to people who are deaf or hard of hearing and to anyone who prefers reading over listening.</p>
+            <h3>Features that go beyond a basic transcript</h3>
+            <p>TubeScript does far more than show captions. The Full Story view joins the whole transcript into one flowing paragraph without timestamps or line breaks, ready to copy into a document. The Timestamps view keeps every line linked to the video, so a single click jumps playback to that moment while the current line is highlighted. The Translate button converts the transcript into more than 100 languages, including Hindi, Spanish, Arabic, French and German. You also get a Smart Summary of the key moments, a list of top keywords you can copy as tags, and detailed stats such as word count, speaking speed and reading time.</p>
+            <p>When you are done, download the transcript as SRT or VTT subtitles, plain TXT, CSV, JSON or Markdown. Subtitle files work with video editors and players, while text formats are perfect for notes, ChatGPT prompts, research and blog drafts. Your recent videos are saved in your browser history, so you can reopen any transcript in one click.</p>
+            <h3>How to get the transcript of a YouTube video</h3>
+            <ol className="mt-3 list-decimal space-y-2 pl-5 text-muted-foreground">
+              <li>Open YouTube and copy the link of the video, Short or live stream.</li>
+              <li>Paste the link into the box at the top of this page and click Get Transcript.</li>
+              <li>Read the Full Story, switch to Timestamps, or use Translate to change the language.</li>
+              <li>Copy the text or download it in the format you need.</li>
             </ol>
+            <h3>Automatic language detection</h3>
+            <p>Many YouTube transcript tools default to English even when the video is in another language. TubeScript detects the spoken language automatically and loads the matching captions first. If the creator uploaded several caption tracks, you can switch between them from the language menu at any time, or translate the text into the language you prefer.</p>
+            <h3>Fast, private and free</h3>
+            <p>TubeScript is built for speed. Transcripts load in about a second for most videos, and analysis such as summaries, keywords and exports runs directly in your browser. We do not ask for your email, and we do not store the videos you look up on our servers. The tool works on desktop, tablet and mobile, in light or dark mode.</p>
+            <p>Note that a transcript can only be generated when a video has captions, either uploaded by the creator or auto-generated by YouTube. Private, age-restricted or members-only videos cannot be transcribed. For everything else, TubeScript is the quickest way to get a YouTube transcript online for free.</p>
           </article>
+          <div>
           <h2 className="mb-6 text-center font-display text-3xl font-bold">Frequently asked questions</h2>
           {FAQ.map(([qq, a]) => (
             <details key={qq} className="mb-2 rounded-xl border border-border bg-card p-4"><summary className="cursor-pointer font-semibold">{qq}</summary><p className="mt-2 text-sm text-muted-foreground">{a}</p></details>
           ))}
+          </div>
         </section>
       </main>
     </div>
