@@ -59,3 +59,8 @@ export function toCSV(segs: Seg[]) {
 export function toText(segs: Seg[], withTime: boolean) {
   return segs.map((s) => (withTime ? `[${fmtTime(s.start)}] ` : "") + s.text).join(withTime ? "\n" : " ");
 }
+
+/** Whole transcript as one flowing story: no timestamps, no line breaks, sentences joined naturally. */
+export function toStory(segs: Seg[]) {
+  return segs.map((s) => s.text.replace(/\[(music|applause|laughter|संगीत)\]/gi, "").trim()).filter(Boolean).join(" ").replace(/\s+/g, " ").replace(/\s+([,.!?।])/g, "$1").trim();
+}

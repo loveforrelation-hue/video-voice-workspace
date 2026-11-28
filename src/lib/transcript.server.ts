@@ -30,15 +30,53 @@ export function parseXml(xml: string): Segment[] {
   return out;
 }
 
+const CLIENTS = [
+  { ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14)", client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en" } },
+  { ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)", client: { clientName: "IOS", clientVersion: "20.10.4", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82", hl: "en" } },
+];
+
+async function player(videoId: string, c: (typeof CLIENTS)[number]): Promise<any> {
+  const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "User-Agent": c.ua },
+    body: JSON.stringify({ context: { client: c.client }, videoId, contentCheckOk: true, racyCheckOk: true }),
+    signal: AbortSignal.timeout(6000),
+  });
+  const j = (await r.json()) as any;
+  if (j?.playabilityStatus?.status !== "OK" || !j.captions) throw j;
+  return j;
+}
+
+// Ask several YouTube clients at once and use the first one that returns captions — fast, and survives one client being blocked.
+async function getPlayer(videoId: string): Promise<any> {
+  try {
+    return await Promise.any(CLIENTS.map((c) => player(videoId, c)));
+  } catch (e: any) {
+    const last = (e?.errors ?? []).find((x: any) => x?.playabilityStatus) ?? e?.errors?.[0];
+    if (last?.playabilityStatus?.status === "OK") return last;
+    if (last?.playabilityStatus) return last;
+    // second attempt once, sequential, in case of a transient network error
+    for (const c of CLIENTS) { try { return await player(videoId, c); } catch (x: any) { if (x?.playabilityStatus) return x; } }
+    throw e;
+  }
+}
+
+const cache = new Map<string, { at: number; j: any }>();
+
 export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
   try {
-    const r = await fetch("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14)" },
-      body: JSON.stringify({ context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en" } }, videoId }),
-    });
-    const j = (await r.json()) as any;
-    if (j?.playabilityStatus?.status !== "OK") return { ok: false, error: "This video was not found or is private." };
+    let j = cache.get(videoId)?.at && Date.now() - cache.get(videoId)!.at < 30 * 60_000 ? cache.get(videoId)!.j : null;
+    if (!j) j = await getPlayer(videoId);
+    const st = j?.playabilityStatus;
+    if (st?.status !== "OK") {
+      const reason = String(st?.reason ?? "");
+      if (j?.videoDetails?.isLive || /live/i.test(reason)) return { ok: false, error: "This live stream has no transcript yet. Try again after the stream ends." };
+      if (st?.status === "LOGIN_REQUIRED" && /private/i.test(reason)) return { ok: false, error: "This video is private." };
+      if (st?.status === "LOGIN_REQUIRED") return { ok: false, error: "YouTube is age- or sign-in-restricting this video, so its transcript can't be loaded." };
+      return { ok: false, error: reason ? `YouTube says: ${reason}` : "This video was not found or is private." };
+    }
+    if (cache.size > 300) cache.clear();
+    cache.set(videoId, { at: Date.now(), j });
     const raw = (j.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? []) as any[];
     if (!raw.length) return { ok: false, error: "This video has no captions or transcript available." };
     const tracks: Track[] = raw.map((t) => ({ code: String(t.languageCode), name: String(t.name?.runs?.[0]?.text ?? t.name?.simpleText ?? t.languageCode), auto: t.kind === "asr", url: String(t.baseUrl) }));
@@ -50,7 +88,7 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       ?? tracks.find((t) => !t.auto) ?? tracks[0]!;
     let url = track.url;
     if (tlang) url += `&tlang=${encodeURIComponent(tlang)}`;
-    const xml = await (await fetch(url)).text();
+    const xml = await (await fetch(url, { signal: AbortSignal.timeout(8000) })).text();
     const segments = parseXml(xml);
     if (!segments.length) return { ok: false, error: "The transcript could not be loaded. Please try again." };
     const d = j.videoDetails ?? {};

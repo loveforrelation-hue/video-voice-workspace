@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { getTranscript } from "@/lib/transcript.functions";
 import {
-  extractVideoId, fmtTime, keywords, paragraphs, summarize, toCSV, toSRT, toText, toVTT, type Seg,
+  extractVideoId, fmtTime, keywords, paragraphs, summarize, toCSV, toStory, toSRT, toText, toVTT, type Seg,
 } from "@/lib/transcript-utils";
 
 export const Route = createFileRoute("/")({
@@ -81,7 +81,7 @@ function Index() {
   const [paraMode, setParaMode] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [font, setFont] = useState(16);
-  const [tab, setTab] = useState<"transcript" | "summary" | "keywords" | "stats">("transcript");
+  const [tab, setTab] = useState<"story" | "transcript" | "summary" | "keywords" | "stats">("story");
   const [cur, setCur] = useState(0);
   const [hist, setHist] = useState<HistItem[]>([]);
   const player = useRef<any>(null);
@@ -91,7 +91,7 @@ function Index() {
     mutationFn: (v: { videoId: string; lang?: string; tlang?: string }) => fetchFn({ data: v }),
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.error); return; }
-      setData(r); setTab("transcript");
+      setData(r); setTab("story");
       const h = [{ id: r.videoId, title: r.title, at: Date.now() }, ...hist.filter((x) => x.id !== r.videoId)].slice(0, 12);
       setHist(h); localStorage.setItem("ts-hist", JSON.stringify(h));
       history.replaceState(null, "", `?v=${r.videoId}`);
@@ -143,6 +143,7 @@ function Index() {
   }, [activeIdx, autoScroll]);
 
   const plain = toText(segs, false);
+  const story = useMemo(() => toStory(segs), [segs]);
   const words = plain ? plain.split(/\s+/).length : 0;
   const kws = useMemo(() => keywords(segs, 30), [segs]);
   const summary = useMemo(() => summarize(segs, 8), [segs]);
@@ -209,7 +210,7 @@ function Index() {
                   <div className="flex flex-wrap gap-2">{exports.map(([n, f]) => <button key={n} className={btn} onClick={f}><Download className="h-3.5 w-3.5" />{n}</button>)}</div>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
-                  <button className={btn} onClick={() => copy(toText(segs, showTime), "Transcript copied!")}><Copy className="h-4 w-4" />Copy all</button>
+                  <button className={btn} onClick={() => copy(story, "Transcript copied!")}><Copy className="h-4 w-4" />Copy all</button>
                   <button className={btn} onClick={() => copy(`https://youtu.be/${data.videoId}?t=${Math.floor(cur)}`, "Timestamp link copied!")}><Link2 className="h-4 w-4" />Link @ {fmtTime(cur)}</button>
                   <button className={btn} onClick={() => copy(location.href, "Share link copied!")}><Link2 className="h-4 w-4" />Share</button>
                   <button className={btn} onClick={() => window.print()}><Printer className="h-4 w-4" />Print</button>
@@ -219,10 +220,20 @@ function Index() {
 
             <div className="min-w-0 rounded-2xl border border-border bg-card">
               <div className="flex gap-1 overflow-x-auto border-b border-border p-2">
-                {([["transcript", "Transcript", AlignLeft], ["summary", "Smart Summary", Sparkles], ["keywords", "Keywords", Hash], ["stats", "Stats", ListOrdered]] as const).map(([k, l, I]) => (
+                {([["story", "Full Story", Type], ["transcript", "Timestamps", AlignLeft], ["summary", "Smart Summary", Sparkles], ["keywords", "Keywords", Hash], ["stats", "Stats", ListOrdered]] as const).map(([k, l, I]) => (
                   <button key={k} onClick={() => setTab(k)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
                 ))}
               </div>
+
+              {tab === "story" && (
+                <div>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] overflow-hidden border-b border-border">
+                    <button onClick={() => copy(story, "Full story copied!")} className="flex items-center justify-center gap-2 bg-primary py-3 text-base font-bold text-primary-foreground hover:opacity-90"><Copy className="h-5 w-5" />Copy</button>
+                    <button onClick={() => setTab("transcript")} className="flex items-center gap-2 bg-primary/10 px-4 text-sm font-semibold text-primary hover:bg-primary/20"><Clock className="h-4 w-4" />Timestamp OFF</button>
+                  </div>
+                  <p className="max-h-[70vh] overflow-y-auto p-4 leading-relaxed" style={{ fontSize: font + 2 }}>{story}</p>
+                </div>
+              )}
 
               {tab === "transcript" && (
                 <>
