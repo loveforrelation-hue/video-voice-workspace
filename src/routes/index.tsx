@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Search, Copy, Download, Clock, Languages, Sparkles, History, Link2, Printer,
-  ClipboardPaste, Type, AlignLeft, ListOrdered, Hash, Play, Trash2, Loader2, Zap,
+  ClipboardPaste, Type, AlignLeft, FileText, ArrowRight, ListOrdered, Hash, Play, Trash2, Loader2, Zap,
 } from "lucide-react";
 import { getTranscript } from "@/lib/transcript.functions";
 import {
@@ -71,6 +71,8 @@ const FAQ = [
   ["Is my data stored anywhere?", "No. Your recent videos are saved only in your own browser, and you can clear them at any time."],
 ];
 
+const LANGS = [["en","English"],["hi","Hindi"],["es","Spanish"],["fr","French"],["de","German"],["pt","Portuguese"],["ar","Arabic"],["bn","Bengali"],["ur","Urdu"],["ru","Russian"],["ja","Japanese"],["ko","Korean"],["zh-Hans","Chinese"],["id","Indonesian"],["tr","Turkish"],["it","Italian"],["ta","Tamil"],["te","Telugu"],["mr","Marathi"],["pa","Punjabi"]] as const;
+
 function Index() {
   const fetchFn = useServerFn(getTranscript);
   const [url, setUrl] = useState("");
@@ -81,11 +83,13 @@ function Index() {
   const [paraMode, setParaMode] = useState(false);
   const [autoScroll, setAutoScroll] = useState(true);
   const [font, setFont] = useState(16);
-  const [tab, setTab] = useState<"story" | "transcript" | "summary" | "keywords" | "stats">("story");
+  const [tab, setTab] = useState<"story" | "transcript" | "summary" | "stats">("story");
   const [cur, setCur] = useState(0);
-  const [trOpen, setTrOpen] = useState(false);
-  const [trQ, setTrQ] = useState("");
+  const [mode, setMode] = useState<"story" | "transcript">("story");
+  const [lang, setLang] = useState("");
   const [hist, setHist] = useState<HistItem[]>([]);
+  const langRef = useRef("");
+  langRef.current = lang;
   const player = useRef<any>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -93,7 +97,7 @@ function Index() {
     mutationFn: (v: { videoId: string; lang?: string; tlang?: string }) => fetchFn({ data: v }),
     onSuccess: (r) => {
       if (!r.ok) { toast.error(r.error); return; }
-      setData(r); setTab("story");
+      setData(r); setTab(mode);
       const h = [{ id: r.videoId, title: r.title, at: Date.now() }, ...hist.filter((x) => x.id !== r.videoId)].slice(0, 12);
       setHist(h); localStorage.setItem("ts-hist", JSON.stringify(h));
       history.replaceState(null, "", `?v=${r.videoId}`);
@@ -104,7 +108,8 @@ function Index() {
   const run = (input = url, lang?: string, tlang?: string) => {
     const id = extractVideoId(input);
     if (!id) { toast.error("Please enter a valid YouTube link or video ID"); return; }
-    m.mutate({ videoId: id, ...(lang ? { lang } : {}), ...(tlang ? { tlang } : {}) });
+    const l = lang ?? (langRef.current || undefined);
+    m.mutate({ videoId: id, ...(l ? { lang: l } : {}), ...(tlang ? { tlang } : {}) });
   };
 
   useEffect(() => {
@@ -170,13 +175,29 @@ function Index() {
 
       <main className="mx-auto max-w-7xl px-4">
         <section className="py-10 text-center md:py-14">
-          <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-4 py-2 text-xs font-semibold text-muted-foreground"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-glow opacity-70" /><span className="relative inline-flex h-2 w-2 rounded-full bg-primary-glow" /></span><Zap className="h-3.5 w-3.5 text-primary" />Free • No signup • 100+ languages</p>
-          <h1 className="font-display text-4xl font-extrabold leading-tight tracking-tighter md:text-6xl">Extract <span className="text-gradient">YouTube Transcripts</span><br />in Seconds, Instantly</h1>
-          <p className="mx-auto mt-4 max-w-2xl text-muted-foreground">Get the transcript of any YouTube video in seconds. Search it, translate it, read a smart summary and download it as SRT or TXT.</p>
-          <form className="mx-auto mt-8 flex max-w-3xl flex-col gap-2 rounded-2xl border border-border bg-card p-2 shadow-(--shadow-elegant) backdrop-blur-xl sm:flex-row" onSubmit={(e) => { e.preventDefault(); run(); }}>
-            <input aria-label="YouTube URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste a YouTube link… (watch, youtu.be, shorts, live)" className="min-w-0 flex-1 bg-transparent px-4 py-3 text-base outline-hidden placeholder:text-muted-foreground" />
-            <button type="button" className={btn} onClick={async () => { try { const t = await navigator.clipboard.readText(); setUrl(t); run(t); } catch { toast.error("Clipboard access was denied"); } }}><ClipboardPaste className="h-4 w-4" />Paste</button>
-            <button type="submit" disabled={m.isPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-primary px-6 py-3 font-semibold text-primary-foreground shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60">{m.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}Get Transcript</button>
+          <p className="mb-8 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-5 py-2 text-sm font-semibold text-foreground/90"><span className="h-2.5 w-2.5 rounded-full bg-green-500 shadow-[0_0_10px_rgb(34_197_94)]" />AI-Powered • 100% Free • No Signup</p>
+          <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tighter md:text-7xl">Extract <span className="text-gradient">YouTube Transcripts</span><br />in Seconds — Instantly</h1>
+          <p className="mx-auto mt-6 max-w-3xl text-lg leading-relaxed text-muted-foreground">Paste any YouTube URL and get accurate transcripts with timestamps. Download in TXT, SRT, VTT, or JSON format. Powered by advanced parsing technology.</p>
+          <form className="mx-auto mt-10 max-w-6xl rounded-3xl border border-border bg-card p-5 text-left shadow-(--shadow-elegant) backdrop-blur-xl md:p-9" onSubmit={(e) => { e.preventDefault(); run(); }}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div role="tablist" className="inline-flex rounded-xl bg-background/60 p-1.5">
+                {([["story", "Transcript", FileText], ["transcript", "Timestamps", Clock]] as const).map(([k, l, I]) => (
+                  <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => { setMode(k); if (data) setTab(k); }} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition ${mode === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4 text-primary" />{l}</button>
+                ))}
+              </div>
+              <select aria-label="Transcript language" value={lang} onChange={(e) => setLang(e.target.value)} className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground">
+                <option value="">Auto Detect</option>
+                {LANGS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+              </select>
+            </div>
+            <div className="mt-5 flex flex-col gap-4 sm:flex-row">
+              <div className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-background/60 px-5 focus-within:border-primary">
+                <svg viewBox="0 0 24 24" className="h-6 w-8 shrink-0" aria-hidden><rect x="1" y="4" width="22" height="16" rx="5" fill="#ef4444" /><path d="M10 8.5v7l6-3.5z" fill="#fff" /></svg>
+                <input aria-label="YouTube URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste YouTube video URL here..." className="min-w-0 flex-1 bg-transparent py-4 text-base outline-hidden placeholder:text-muted-foreground" />
+                <button type="button" aria-label="Paste from clipboard" className="shrink-0 text-muted-foreground hover:text-primary" onClick={async () => { try { const t = await navigator.clipboard.readText(); setUrl(t); run(t); } catch { toast.error("Clipboard access was denied"); } }}><Copy className="h-5 w-5" /></button>
+              </div>
+              <button type="submit" disabled={m.isPending} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-primary px-10 py-4 text-lg font-bold text-primary-foreground shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60">{m.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : null}Get Transcript<ArrowRight className="h-5 w-5" /></button>
+            </div>
           </form>
           {hist.length > 0 && !data && (
             <div className="mx-auto mt-6 max-w-3xl text-left">
@@ -193,20 +214,6 @@ function Index() {
               <div className="rounded-2xl border border-border bg-card p-4">
                 <h2 className="font-display text-lg font-bold leading-snug">{data.title}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">{data.author} • {data.views.toLocaleString()} views • {fmtTime(data.lengthSeconds)}</p>
-                <div className="mt-4 grid grid-cols-2 gap-2">
-                  <label className="text-xs font-semibold text-muted-foreground">Language
-                    <select className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-sm text-foreground" value={data.tracks.some((t) => t.code === data.lang) ? data.lang : ""} onChange={(e) => run(data.videoId, e.target.value)}>
-                      {!data.tracks.some((t) => t.code === data.lang) && <option value="">Translated</option>}
-                      {data.tracks.map((t) => <option key={t.code + t.auto} value={t.code}>{t.name}{t.auto ? " (auto)" : ""}</option>)}
-                    </select>
-                  </label>
-                  <label className="text-xs font-semibold text-muted-foreground"><span className="flex items-center gap-1"><Languages className="h-3.5 w-3.5" />Translate to</span>
-                    <select className="mt-1 w-full rounded-lg border border-border bg-background px-2 py-2 text-sm text-foreground" value="" onChange={(e) => e.target.value && run(data.videoId, undefined, e.target.value)}>
-                      <option value="">Choose…</option>
-                      {data.translatable.map((t) => <option key={t.code} value={t.code}>{t.name}</option>)}
-                    </select>
-                  </label>
-                </div>
                 <div className="mt-4">
                   <p className="mb-2 text-xs font-semibold text-muted-foreground">Download</p>
                   <div className="flex flex-wrap gap-2">{exports.map(([n, f]) => <button key={n} className={btn} onClick={f}><Download className="h-3.5 w-3.5" />{n}</button>)}</div>
@@ -222,32 +229,13 @@ function Index() {
 
             <div className="min-w-0 rounded-2xl border border-border bg-card">
               <div className="flex gap-1 overflow-x-auto border-b border-border p-2">
-                {([["story", "Full Story", Type], ["transcript", "Timestamps", AlignLeft], ["summary", "Smart Summary", Sparkles], ["keywords", "Keywords", Hash], ["stats", "Stats", ListOrdered]] as const).map(([k, l, I]) => (
+                {([["story", "Full Story", Type], ["transcript", "Timestamps", AlignLeft], ["summary", "Smart Summary", Sparkles], ["stats", "Stats", ListOrdered]] as const).map(([k, l, I]) => (
                   <button key={k} onClick={() => setTab(k)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
                 ))}
-                <div className="relative ml-auto shrink-0">
-                  <button onClick={() => { setTrOpen((o) => !o); setTrQ(""); }} className="flex items-center gap-1.5 rounded-lg bg-linear-to-r from-primary to-fuchsia-500 px-3 py-2 text-sm font-bold text-white shadow-md ring-2 ring-primary/30 hover:opacity-90">
-                    <Languages className="h-4 w-4" />{m.isPending ? "Translating…" : "TRANSLATE"}
-                  </button>
-                </div>
               </div>
-              {trOpen && (
-                <div className="border-b border-border bg-muted/40 p-3">
-                  <input autoFocus value={trQ} onChange={(e) => setTrQ(e.target.value)} placeholder="Search a language…" aria-label="Search a language" className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm" />
-                  <div className="mt-2 grid max-h-60 grid-cols-2 gap-1 overflow-y-auto sm:grid-cols-3">
-                    {data.translatable.filter((t) => t.name.toLowerCase().includes(trQ.toLowerCase()) || t.code.toLowerCase().startsWith(trQ.toLowerCase())).map((t) => (
-                      <button key={t.code} onClick={() => { setTrOpen(false); run(data.videoId, undefined, t.code); }} className={`truncate rounded-md px-2 py-1.5 text-left text-sm hover:bg-primary/10 hover:text-primary ${data.lang === t.code ? "bg-primary/10 font-semibold text-primary" : ""}`}>{t.name}</button>
-                    ))}
-                    {!data.translatable.length && <p className="col-span-full text-sm text-muted-foreground">Translation isn't available for this video.</p>}
-                  </div>
-                </div>
-              )}
 
               {tab === "story" && (
                 <div>
-                  <div className="grid overflow-hidden border-b border-border">
-                    <button onClick={() => copy(story, "Full story copied!")} className="flex items-center justify-center gap-2 bg-primary py-3 text-base font-bold text-primary-foreground hover:opacity-90"><Copy className="h-5 w-5" />Copy</button>
-                  </div>
                   <p className="max-h-[70vh] overflow-y-auto p-4 leading-relaxed" style={{ fontSize: font + 2 }}>{story}</p>
                 </div>
               )}
@@ -294,20 +282,6 @@ function Index() {
                     </button>
                   ))}
                   <button className={btn} onClick={() => copy(summary.map((s) => `• ${s.text}`).join("\n"), "Summary copied!")}><Copy className="h-4 w-4" />Copy summary</button>
-                </div>
-              )}
-
-              {tab === "keywords" && (
-                <div className="p-4">
-                  <p className="mb-3 text-sm text-muted-foreground">The most frequently spoken words. Click one to search for it in the transcript.</p>
-                  <div className="flex flex-wrap gap-2">
-                    {kws.map((k) => (
-                      <button key={k.word} onClick={() => { setQ(k.word); setTab("transcript"); }} className="rounded-full border border-border px-3 py-1.5 hover:border-primary hover:text-primary" style={{ fontSize: 12 + Math.min(10, (k.count / (kws[0]?.count ?? 1)) * 10) }}>
-                        {k.word} <span className="text-xs text-muted-foreground">{k.count}</span>
-                      </button>
-                    ))}
-                  </div>
-                  <button className={`${btn} mt-4`} onClick={() => copy(kws.map((k) => k.word).join(", "), "Tags copied!")}><Hash className="h-4 w-4" />Copy as tags</button>
                 </div>
               )}
 
