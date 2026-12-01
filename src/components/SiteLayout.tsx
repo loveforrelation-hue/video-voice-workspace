@@ -34,14 +34,22 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const head = "mb-5 text-sm font-bold uppercase tracking-widest text-foreground";
+  const a = "text-muted-foreground transition hover:text-foreground";
   return (
-    <footer className="border-t border-border bg-background/60 py-10 text-sm text-muted-foreground">
-      <div className="mx-auto grid max-w-7xl gap-6 px-4 md:grid-cols-4">
-        <div className="md:col-span-2"><p className="font-display text-lg font-bold text-foreground">TubeScript</p><p className="mt-2 max-w-sm">Free YouTube transcript generator with auto language detection, translation, summaries and subtitle downloads.</p></div>
-        <div className="flex flex-col gap-2"><p className="font-semibold text-foreground">Product</p><Link to="/">Transcript Tool</Link><Link to="/blog" search={{ category: undefined }}>Blog</Link></div>
-        <div className="flex flex-col gap-2"><p className="font-semibold text-foreground">Company</p><Link to="/about">About Us</Link><Link to="/contact">Contact Us</Link><Link to="/privacy">Privacy Policy</Link><Link to="/terms">Terms of Service</Link><Link to="/disclaimer">Disclaimer</Link></div>
+    <footer className="mt-16 border-t border-border bg-background/60">
+      <div className="mx-auto max-w-7xl px-6 py-14">
+        <div className="grid gap-10 md:grid-cols-[2fr_1fr_1fr_1fr]">
+          <div>
+            <Link to="/" className="flex items-center gap-3 text-2xl font-extrabold tracking-tight text-foreground"><span className="grid h-12 w-12 place-items-center rounded-xl bg-gradient-primary text-primary-foreground shadow-glow"><FileText className="h-5 w-5" /></span><span>Tube<span className="text-gradient">Script</span></span></Link>
+            <p className="mt-4 max-w-sm leading-relaxed text-muted-foreground">Free YouTube transcript generator with auto language detection, translation, summaries and subtitle downloads.</p>
+          </div>
+          <nav aria-label="Tools" className="flex flex-col gap-3"><p className={head}>Tools</p><Link to="/" className={a}>Transcript Generator</Link><Link to="/" className={a}>Subtitle Downloader</Link><Link to="/" className={a}>Caption Extractor</Link></nav>
+          <nav aria-label="Resources" className="flex flex-col gap-3"><p className={head}>Resources</p><Link to="/blog" search={{ category: undefined }} className={a}>Blog</Link><Link to="/" hash="faq" className={a}>FAQ</Link><Link to="/about" className={a}>About Us</Link></nav>
+          <nav aria-label="Legal" className="flex flex-col gap-3"><p className={head}>Legal</p><Link to="/privacy" className={a}>Privacy Policy</Link><Link to="/terms" className={a}>Terms of Service</Link><Link to="/disclaimer" className={a}>Disclaimer</Link><Link to="/contact" className={a}>Contact Us</Link></nav>
+        </div>
+        <div className="mt-12 border-t border-border pt-8 text-center text-sm text-muted-foreground">© {new Date().getFullYear()} TubeScript. All rights reserved. Not affiliated with YouTube or Google.</div>
       </div>
-      <p className="mt-8 text-center">© {new Date().getFullYear()} TubeScript. Not affiliated with YouTube or Google.</p>
     </footer>
   );
 }
