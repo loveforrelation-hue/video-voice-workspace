@@ -5,11 +5,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
   Search, Copy, Download, Clock, Languages, Sparkles, History, Link2, Printer,
-  ClipboardPaste, Type, AlignLeft, FileText, ArrowRight, ListOrdered, Hash, Play, Trash2, Loader2, Zap,
+  Type, AlignLeft, FileText, ArrowRight, ListOrdered, Play, Trash2, Loader2, Zap,
 } from "lucide-react";
 import { getTranscript } from "@/lib/transcript.functions";
 import {
-  extractVideoId, fmtTime, keywords, paragraphs, summarize, toCSV, toStory, toSRT, toText, toVTT, type Seg,
+  extractVideoId, fmtTime, paragraphs, summarize, toCSV, toStory, toSRT, toText, toVTT, type Seg,
 } from "@/lib/transcript-utils";
 
 export const Route = createFileRoute("/")({
@@ -152,7 +152,6 @@ function Index() {
   const plain = toText(segs, false);
   const story = useMemo(() => toStory(segs), [segs]);
   const words = plain ? plain.split(/\s+/).length : 0;
-  const kws = useMemo(() => keywords(segs, 30), [segs]);
   const summary = useMemo(() => summarize(segs, 8), [segs]);
   const seek = (t: number) => { player.current?.seekTo?.(t, true); player.current?.playVideo?.(); };
   const copy = (s: string, msg = "Copied!") => { navigator.clipboard.writeText(s); toast.success(msg); };
