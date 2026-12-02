@@ -14,13 +14,13 @@ export function SiteHeader() {
   const [open, setOpen] = useState(false);
   useEffect(() => { setDark(localStorage.getItem("ts-dark") !== "0"); }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
-  const link = "rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:text-foreground";
+  const link = "rounded-full border border-transparent px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:border-primary/30 hover:bg-accent hover:text-foreground";
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/75 shadow-sm backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
         <Link to="/" className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-primary text-primary-foreground shadow-glow"><FileText className="h-4 w-4" /></span><span>Tube<span className="text-gradient">Script</span></span></Link>
-        <nav className="hidden items-center gap-1 md:flex">
-          {NAV.map((n) => <Link key={n.to} to={n.to} search={n.search as never} className={link} activeProps={{ className: "text-primary" }} activeOptions={{ exact: n.to === "/" }}>{n.label}</Link>)}
+        <nav className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 md:flex">
+          {NAV.map((n) => <Link key={n.to} to={n.to} search={n.search as never} className={link} activeProps={{ className: "bg-gradient-primary !text-primary-foreground shadow-glow" }} activeOptions={{ exact: n.to === "/" }}>{n.label}</Link>)}
         </nav>
         <div className="flex items-center gap-2">
           <button aria-label="Toggle dark mode" className="grid h-10 w-10 place-items-center rounded-full border border-primary/30 bg-card transition hover:rotate-12 hover:shadow-glow" onClick={() => { localStorage.setItem("ts-dark", dark ? "0" : "1"); setDark(!dark); }}>{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>

@@ -1,16 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
-import { useMutation } from "@tanstack/react-query";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { toast } from "sonner";
-import {
-  Search, Copy, Download, Clock, Languages, Sparkles, History, Link2, Printer,
-  Type, AlignLeft, FileText, ArrowRight, ListOrdered, Play, Trash2, Loader2, Zap,
-} from "lucide-react";
-import { getTranscript } from "@/lib/transcript.functions";
-import {
-  extractVideoId, fmtTime, paragraphs, summarize, toCSV, toStory, toSRT, toText, toVTT, type Seg,
-} from "@/lib/transcript-utils";
+import { Search, Download, Languages, Sparkles, Play, Zap } from "lucide-react";
+import { UrlBox } from "@/components/UrlBox";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -40,24 +30,6 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-type Data = Extract<Awaited<ReturnType<typeof getTranscript>>, { ok: true }>;
-type HistItem = { id: string; title: string; at: number };
-
-declare global { interface Window { YT?: any; onYouTubeIframeAPIReady?: () => void } }
-
-function download(name: string, body: string, type = "text/plain") {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([body], { type: type + ";charset=utf-8" }));
-  a.download = name; a.click(); URL.revokeObjectURL(a.href);
-}
-const safe = (s: string) => s.replace(/[^\w\s-]/g, "").trim().slice(0, 60) || "transcript";
-
-function Highlight({ text, q }: { text: string; q: string }) {
-  if (!q) return <>{text}</>;
-  const parts = text.split(new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi"));
-  return <>{parts.map((p, i) => p.toLowerCase() === q.toLowerCase() ? <mark key={i} className="rounded bg-primary/25 px-0.5 text-foreground">{p}</mark> : p)}</>;
-}
-
 const FAQ = [
   ["How do I get the transcript of a YouTube video?", "Paste the video link into the box above and click 'Get Transcript'. The full transcript appears in seconds, with timestamps."],
   ["Is TubeScript free to use?", "Yes, it is 100% free. There is no signup, no account and no daily limit."],
@@ -71,232 +43,17 @@ const FAQ = [
   ["Is my data stored anywhere?", "No. Your recent videos are saved only in your own browser, and you can clear them at any time."],
 ];
 
-const LANGS = [["en","English"],["hi","Hindi"],["es","Spanish"],["fr","French"],["de","German"],["pt","Portuguese"],["ar","Arabic"],["bn","Bengali"],["ur","Urdu"],["ru","Russian"],["ja","Japanese"],["ko","Korean"],["zh-Hans","Chinese"],["id","Indonesian"],["tr","Turkish"],["it","Italian"],["ta","Tamil"],["te","Telugu"],["mr","Marathi"],["pa","Punjabi"]] as const;
 
 function Index() {
-  const fetchFn = useServerFn(getTranscript);
-  const [url, setUrl] = useState("");
-  const [data, setData] = useState<Data | null>(null);
-  const [q, setQ] = useState("");
-  const [filterOnly, setFilterOnly] = useState(false);
-  const [showTime, setShowTime] = useState(true);
-  const [paraMode, setParaMode] = useState(false);
-  const [autoScroll, setAutoScroll] = useState(true);
-  const [font, setFont] = useState(16);
-  const [tab, setTab] = useState<"story" | "transcript" | "summary" | "stats">("story");
-  const [cur, setCur] = useState(0);
-  const [mode, setMode] = useState<"story" | "transcript">("story");
-  const [lang, setLang] = useState("");
-  const [hist, setHist] = useState<HistItem[]>([]);
-  const langRef = useRef("");
-  langRef.current = lang;
-  const player = useRef<any>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-
-  const m = useMutation({
-    mutationFn: (v: { videoId: string; lang?: string; tlang?: string }) => fetchFn({ data: v }),
-    onSuccess: (r) => {
-      if (!r.ok) { toast.error(r.error); return; }
-      setData(r); setTab(mode);
-      const h = [{ id: r.videoId, title: r.title, at: Date.now() }, ...hist.filter((x) => x.id !== r.videoId)].slice(0, 12);
-      setHist(h); localStorage.setItem("ts-hist", JSON.stringify(h));
-      history.replaceState(null, "", `?v=${r.videoId}`);
-    },
-    onError: () => toast.error("Something went wrong. Please try again."),
-  });
-
-  const run = (input = url, lang?: string, tlang?: string) => {
-    const id = extractVideoId(input);
-    if (!id) { toast.error("Please enter a valid YouTube link or video ID"); return; }
-    const l = lang ?? (langRef.current || undefined);
-    m.mutate({ videoId: id, ...(l ? { lang: l } : {}), ...(tlang ? { tlang } : {}) });
-  };
-
-  useEffect(() => {
-    try { setHist(JSON.parse(localStorage.getItem("ts-hist") ?? "[]")); } catch { /* ignore */ }
-    const v = new URLSearchParams(location.search).get("v");
-    if (v) { setUrl(`https://youtu.be/${v}`); run(v); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // YouTube player for sync
-  useEffect(() => {
-    if (!data) return;
-    const make = () => {
-      player.current?.destroy?.();
-      player.current = new window.YT.Player("yt-player", { videoId: data.videoId, playerVars: { rel: 0 } });
-    };
-    if (window.YT?.Player) make();
-    else {
-      window.onYouTubeIframeAPIReady = make;
-      if (!document.getElementById("yt-api")) {
-        const s = document.createElement("script"); s.id = "yt-api"; s.src = "https://www.youtube.com/iframe_api"; document.body.appendChild(s);
-      }
-    }
-    const t = setInterval(() => { const c = player.current?.getCurrentTime?.(); if (typeof c === "number") setCur(c); }, 400);
-    return () => clearInterval(t);
-  }, [data?.videoId]);
-
-  const segs: Seg[] = data?.segments ?? [];
-  const rows = useMemo(() => (paraMode ? paragraphs(segs) : segs).map((s) => ({ start: s.start, text: s.text })), [segs, paraMode]);
-  const shown = useMemo(() => (filterOnly && q ? rows.filter((r) => r.text.toLowerCase().includes(q.toLowerCase())) : rows), [rows, q, filterOnly]);
-  const matches = useMemo(() => (q ? rows.filter((r) => r.text.toLowerCase().includes(q.toLowerCase())).length : 0), [rows, q]);
-  const activeIdx = useMemo(() => { let i = -1; shown.forEach((r, k) => { if (r.start <= cur) i = k; }); return i; }, [shown, cur]);
-
-  useEffect(() => {
-    if (!autoScroll || activeIdx < 0 || !listRef.current) return;
-    const el = listRef.current.querySelector<HTMLElement>(`[data-idx="${activeIdx}"]`);
-    if (el) listRef.current.scrollTo({ top: el.offsetTop - listRef.current.offsetTop - 120, behavior: "smooth" });
-  }, [activeIdx, autoScroll]);
-
-  const plain = toText(segs, false);
-  const story = useMemo(() => toStory(segs), [segs]);
-  const words = plain ? plain.split(/\s+/).length : 0;
-  const summary = useMemo(() => summarize(segs, 8), [segs]);
-  const seek = (t: number) => { player.current?.seekTo?.(t, true); player.current?.playVideo?.(); };
-  const copy = (s: string, msg = "Copied!") => { navigator.clipboard.writeText(s); toast.success(msg); };
-  const base = data ? safe(data.title) : "transcript";
-
-  const exports: [string, () => void][] = [
-    ["TXT", () => download(`${base}.txt`, toText(segs, showTime))],
-    ["SRT", () => download(`${base}.srt`, toSRT(segs))],
-    ["VTT", () => download(`${base}.vtt`, toVTT(segs), "text/vtt")],
-    ["CSV", () => download(`${base}.csv`, toCSV(segs), "text/csv")],
-    ["JSON", () => download(`${base}.json`, JSON.stringify({ ...data, segments: segs }, null, 2), "application/json")],
-    ["MD", () => download(`${base}.md`, `# ${data?.title}\n\n` + paragraphs(segs).map((p) => `**[${fmtTime(p.start)}](https://youtu.be/${data?.videoId}?t=${Math.floor(p.start)})** ${p.text}`).join("\n\n"))],
-  ];
-
-  const btn = "inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground transition hover:border-primary hover:text-primary";
-  const chip = (on: boolean) => `inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${on ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:text-foreground"}`;
-
   return (
     <div className="bg-background text-foreground">
-
       <main className="mx-auto max-w-7xl px-4">
-        <section className="py-10 text-center md:py-14">
-          <p className="mb-8 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-5 py-2 text-sm font-semibold text-foreground/90"><span className="h-2.5 w-2.5 rounded-full bg-green-500 shadow-[0_0_10px_rgb(34_197_94)]" />AI-Powered • 100% Free • No Signup</p>
-          <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tighter md:text-7xl">Extract <span className="text-gradient">YouTube Transcripts</span><br />in Seconds — Instantly</h1>
-          <p className="mx-auto mt-6 max-w-3xl text-lg leading-relaxed text-muted-foreground">Paste any YouTube URL and get accurate transcripts with timestamps. Download in TXT, SRT, VTT, or JSON format. Powered by advanced parsing technology.</p>
-          <form className="mx-auto mt-10 max-w-6xl rounded-3xl border border-border bg-card p-5 text-left shadow-(--shadow-elegant) backdrop-blur-xl md:p-9" onSubmit={(e) => { e.preventDefault(); run(); }}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div role="tablist" className="inline-flex rounded-xl bg-background/60 p-1.5">
-                {([["story", "Transcript", FileText], ["transcript", "Timestamps", Clock]] as const).map(([k, l, I]) => (
-                  <button key={k} type="button" role="tab" aria-selected={mode === k} onClick={() => { setMode(k); if (data) setTab(k); }} className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-bold transition ${mode === k ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4 text-primary" />{l}</button>
-                ))}
-              </div>
-              <select aria-label="Transcript language" value={lang} onChange={(e) => setLang(e.target.value)} className="rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground">
-                <option value="">Auto Detect</option>
-                {LANGS.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
-              </select>
-            </div>
-            <div className="mt-5 flex flex-col gap-4 sm:flex-row">
-              <div className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl border border-border bg-background/60 px-5 focus-within:border-primary">
-                <svg viewBox="0 0 24 24" className="h-6 w-8 shrink-0" aria-hidden><rect x="1" y="4" width="22" height="16" rx="5" fill="#ef4444" /><path d="M10 8.5v7l6-3.5z" fill="#fff" /></svg>
-                <input aria-label="YouTube URL" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Paste YouTube video URL here..." className="min-w-0 flex-1 bg-transparent py-4 text-base outline-hidden placeholder:text-muted-foreground" />
-                <button type="button" aria-label="Paste from clipboard" className="shrink-0 text-muted-foreground hover:text-primary" onClick={async () => { try { const t = await navigator.clipboard.readText(); setUrl(t); run(t); } catch { toast.error("Clipboard access was denied"); } }}><Copy className="h-5 w-5" /></button>
-              </div>
-              <button type="submit" disabled={m.isPending} className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-primary px-10 py-4 text-lg font-bold text-primary-foreground shadow-glow transition hover:-translate-y-0.5 disabled:opacity-60">{m.isPending ? <Loader2 className="h-5 w-5 animate-spin" /> : null}Get Transcript<ArrowRight className="h-5 w-5" /></button>
-            </div>
-          </form>
-          {hist.length > 0 && !data && (
-            <div className="mx-auto mt-6 max-w-3xl text-left">
-              <div className="mb-2 flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground"><span className="flex items-center gap-1"><History className="h-3.5 w-3.5" />Recent</span><button onClick={() => { setHist([]); localStorage.removeItem("ts-hist"); }} className="flex items-center gap-1 hover:text-destructive"><Trash2 className="h-3.5 w-3.5" />Clear</button></div>
-              <div className="flex flex-wrap gap-2">{hist.map((h) => <button key={h.id} onClick={() => { setUrl(`https://youtu.be/${h.id}`); run(h.id); }} className="max-w-xs truncate rounded-full bg-muted px-3 py-1.5 text-xs hover:text-primary">{h.title}</button>)}</div>
-            </div>
-          )}
+        <section className="flex min-h-[calc(100svh-70px)] flex-col justify-center py-6 text-center md:min-h-0 md:py-16">
+          <p className="mx-auto mb-4 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-card px-3 py-1 text-xs font-semibold text-foreground/90"><span className="h-2 w-2 rounded-full bg-primary shadow-glow" />AI-Powered • 100% Free • No Signup</p>
+          <h1 className="font-display text-4xl font-extrabold leading-[1.05] tracking-tighter md:text-7xl">Extract <span className="text-gradient">YouTube Transcripts</span><br />in Seconds, Instantly</h1>
+          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">Get the transcript of any YouTube video, Short or live stream in seconds. Copy it, add timestamps or translate it into any language.</p>
+          <div className="mt-6 md:mt-10"><UrlBox /></div>
         </section>
-
-        {data && (
-          <section className="grid gap-6 pb-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-            <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-              <div className="aspect-video overflow-hidden rounded-2xl border border-border bg-muted"><div id="yt-player" className="h-full w-full" /></div>
-              <div className="rounded-2xl border border-border bg-card p-4">
-                <h2 className="font-display text-lg font-bold leading-snug">{data.title}</h2>
-                <p className="mt-1 text-sm text-muted-foreground">{data.author} • {data.views.toLocaleString()} views • {fmtTime(data.lengthSeconds)}</p>
-                <div className="mt-4">
-                  <p className="mb-2 text-xs font-semibold text-muted-foreground">Download</p>
-                  <div className="flex flex-wrap gap-2">{exports.map(([n, f]) => <button key={n} className={btn} onClick={f}><Download className="h-3.5 w-3.5" />{n}</button>)}</div>
-                </div>
-                <div className="mt-4 flex flex-wrap gap-2">
-                  <button className={btn} onClick={() => copy(story, "Transcript copied!")}><Copy className="h-4 w-4" />Copy all</button>
-                  <button className={btn} onClick={() => copy(`https://youtu.be/${data.videoId}?t=${Math.floor(cur)}`, "Timestamp link copied!")}><Link2 className="h-4 w-4" />Link @ {fmtTime(cur)}</button>
-                  <button className={btn} onClick={() => copy(location.href, "Share link copied!")}><Link2 className="h-4 w-4" />Share</button>
-                  <button className={btn} onClick={() => window.print()}><Printer className="h-4 w-4" />Print</button>
-                </div>
-              </div>
-            </aside>
-
-            <div className="min-w-0 rounded-2xl border border-border bg-card">
-              <div className="flex gap-1 overflow-x-auto border-b border-border p-2">
-                {([["story", "Full Story", Type], ["transcript", "Timestamps", AlignLeft], ["summary", "Smart Summary", Sparkles], ["stats", "Stats", ListOrdered]] as const).map(([k, l, I]) => (
-                  <button key={k} onClick={() => setTab(k)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ${tab === k ? "bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`}><I className="h-4 w-4" />{l}</button>
-                ))}
-              </div>
-
-              {tab === "story" && (
-                <div>
-                  <p className="max-h-[70vh] overflow-y-auto p-4 leading-relaxed" style={{ fontSize: font + 2 }}>{story}</p>
-                </div>
-              )}
-
-              {tab === "transcript" && (
-                <>
-                  <div className="space-y-3 border-b border-border p-3">
-                    <div className="flex items-center gap-2 rounded-lg border border-border bg-background px-3">
-                      <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
-                      <input aria-label="Search transcript" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search in transcript…" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-hidden" />
-                      {q && <span className="shrink-0 text-xs text-muted-foreground">{matches} matches</span>}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <button className={chip(showTime)} onClick={() => setShowTime(!showTime)}><Clock className="h-3.5 w-3.5" />Timestamps</button>
-                      <button className={chip(paraMode)} onClick={() => setParaMode(!paraMode)}><AlignLeft className="h-3.5 w-3.5" />Paragraphs</button>
-                      <button className={chip(autoScroll)} onClick={() => setAutoScroll(!autoScroll)}><Play className="h-3.5 w-3.5" />Auto-scroll</button>
-                      <button className={chip(filterOnly)} onClick={() => setFilterOnly(!filterOnly)}><Search className="h-3.5 w-3.5" />Matches only</button>
-                      <span className="ml-auto flex items-center gap-1 text-xs text-muted-foreground"><Type className="h-3.5 w-3.5" />
-                        <button className={chip(false)} onClick={() => setFont(Math.max(12, font - 1))}>A-</button>
-                        <button className={chip(false)} onClick={() => setFont(Math.min(24, font + 1))}>A+</button>
-                      </span>
-                    </div>
-                  </div>
-                  <div ref={listRef} className="max-h-[70vh] overflow-y-auto p-2" style={{ fontSize: font }}>
-                    {shown.map((r, i) => (
-                      <div key={i} data-idx={i} className={`group grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 rounded-lg px-2 py-2 ${i === activeIdx ? "bg-primary/10" : "hover:bg-muted"}`}>
-                        {showTime ? <button onClick={() => seek(r.start)} className="h-fit rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-semibold text-primary hover:bg-primary hover:text-primary-foreground">{fmtTime(r.start)}</button> : <span />}
-                        <p onClick={() => seek(r.start)} className="cursor-pointer leading-relaxed"><Highlight text={r.text} q={q} /></p>
-                        <button aria-label="Copy line" onClick={() => copy(r.text)} className="h-fit text-muted-foreground opacity-60 hover:text-primary hover:opacity-100"><Copy className="h-3.5 w-3.5" /></button>
-                      </div>
-                    ))}
-                    {!shown.length && <p className="p-6 text-center text-sm text-muted-foreground">No matches found.</p>}
-                  </div>
-                </>
-              )}
-
-              {tab === "summary" && (
-                <div className="space-y-3 p-4">
-                  <p className="text-sm text-muted-foreground">The most important moments of the video, picked by keyword weight. Click any point to watch from there.</p>
-                  {summary.map((s, i) => (
-                    <button key={i} onClick={() => seek(s.start)} className="block w-full rounded-xl border border-border p-3 text-left hover:border-primary">
-                      <span className="font-mono text-xs font-semibold text-primary">{fmtTime(s.start)}</span>
-                      <p className="mt-1 text-sm leading-relaxed">{s.text}</p>
-                    </button>
-                  ))}
-                  <button className={btn} onClick={() => copy(summary.map((s) => `• ${s.text}`).join("\n"), "Summary copied!")}><Copy className="h-4 w-4" />Copy summary</button>
-                </div>
-              )}
-
-              {tab === "stats" && (
-                <div className="grid grid-cols-2 gap-3 p-4 md:grid-cols-3">
-                  {[
-                    ["Words", words.toLocaleString()], ["Characters", plain.length.toLocaleString()], ["Lines", segs.length.toLocaleString()],
-                    ["Read time", `${Math.max(1, Math.round(words / 230))} min`], ["Speaking speed", `${data.lengthSeconds ? Math.round(words / (data.lengthSeconds / 60)) : 0} wpm`], ["Unique words", new Set(plain.toLowerCase().split(/\s+/)).size.toLocaleString()],
-                  ].map(([l, v]) => (
-                    <div key={l} className="rounded-xl bg-muted p-4"><p className="text-xs font-semibold uppercase text-muted-foreground">{l}</p><p className="mt-1 font-display text-2xl font-bold">{v}</p></div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        )}
 
         <section className="grid gap-4 border-t border-border py-14 md:grid-cols-3">
           {[
