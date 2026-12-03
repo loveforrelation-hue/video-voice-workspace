@@ -71,7 +71,7 @@ function TranscriptPage() {
         <div className="sticky top-[65px] z-10 space-y-2 border-y border-border bg-background/90 p-3 backdrop-blur-xl">
           <div className="grid grid-cols-[2fr_1fr] gap-2">
             <button onClick={copy} className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-primary py-3 text-base font-bold text-primary-foreground shadow-glow"><Copy className="h-5 w-5" />Copy</button>
-            <button aria-pressed={ts} onClick={() => setTs(!ts)} className={`inline-flex items-center justify-center gap-1.5 rounded-xl border py-3 text-sm font-semibold transition ${ts ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 bg-accent text-foreground"}`}><Clock className="h-4 w-4" />Timestamp {ts ? "ON" : "OFF"}</button>
+            <button aria-pressed={ts} onClick={() => setTs(!ts)} className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-3 text-xs font-semibold transition sm:text-sm ${ts ? "border-primary bg-primary text-primary-foreground" : "border-primary/40 bg-accent text-foreground"}`}><Clock className="h-4 w-4" />Timestamp {ts ? "ON" : "OFF"}</button>
           </div>
           <button onClick={() => setOpen(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-primary/40 bg-card py-2.5 text-sm font-semibold text-primary">
             {tr.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Languages className="h-4 w-4" />}Translate{tlang ? `: ${tlang.name}` : ""}
