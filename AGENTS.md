@@ -35,3 +35,5 @@ use the editor.
 - Blog posts and categories are static data in src/lib/blog.ts — why: no backend needed; add posts there.
 - Transcript defaults to the video's spoken language (the auto-generated track's language) unless the user picks one — why: auto language detection.
 - All UI copy is English — why: user request.
+
+- Transcript view copy/formatting lives in a client-safe helper and playback uses YouTube’s IFrame Player API — why: every view shares tested copy behavior and a persistent player supports seeking and live time highlighting.

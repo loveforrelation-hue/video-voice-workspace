@@ -5,7 +5,7 @@ import { Page } from "@/components/SiteLayout";
 const EMAIL = "contact@tubescript.app";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({ meta: [{ title: "Contact Us | TubeScript" }, { name: "description", content: "Questions, feedback or partnership ideas? Get in touch with the TubeScript team." }, { property: "og:title", content: "Contact TubeScript" }] }),
+  head: () => ({ meta: [{ title: "Contact Us | TubeScript" }, { name: "description", content: "Questions, feedback or partnership ideas? Get in touch with the TubeScript team." }, { property: "og:title", content: "Contact TubeScript" }, { property: "og:description", content: "Questions, feedback or partnership ideas? Get in touch with the TubeScript team." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Contact,
 });
 

@@ -9,8 +9,8 @@ export const Route = createFileRoute("/blog/$slug")({
   },
   head: ({ loaderData }) => ({
     meta: loaderData
-      ? [{ title: `${loaderData.post.title} | TubeScript Blog` }, { name: "description", content: loaderData.post.excerpt }, { property: "og:title", content: loaderData.post.title }, { property: "og:description", content: loaderData.post.excerpt }, { property: "og:type", content: "article" }]
-      : [{ title: "Post not found | TubeScript" }, { name: "robots", content: "noindex" }],
+      ? [{ title: `${loaderData.post.title} | TubeScript Blog` }, { name: "description", content: loaderData.post.excerpt }, { property: "og:title", content: loaderData.post.title }, { property: "og:description", content: loaderData.post.excerpt }, { property: "og:type", content: "article" }, { name: "twitter:card", content: "summary_large_image" }]
+      : [{ title: "Post not found | TubeScript" }, { name: "description", content: "This TubeScript guide could not be found." }, { property: "og:title", content: "Post not found | TubeScript" }, { property: "og:description", content: "This TubeScript guide could not be found." }, { property: "og:type", content: "article" }, { name: "twitter:card", content: "summary_large_image" }, { name: "robots", content: "noindex" }],
   }),
   component: PostPage,
   notFoundComponent: () => <main className="mx-auto max-w-3xl px-4 py-20 text-center"><h1 className="font-display text-3xl font-bold">Post not found</h1><Link to="/blog" search={{ category: undefined }} className="mt-4 inline-block text-primary">Back to blog</Link></main>,

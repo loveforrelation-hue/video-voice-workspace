@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@/components/SiteLayout";
 
 export const Route = createFileRoute("/privacy")({
-  head: () => ({ meta: [{ title: "Privacy Policy | TubeScript" }, { name: "description", content: "How TubeScript handles your data. No accounts, no stored transcripts." }] }),
+  head: () => ({ meta: [{ title: "Privacy Policy | TubeScript" }, { name: "description", content: "How TubeScript handles your data. No accounts, no stored transcripts." }, { property: "og:title", content: "Privacy Policy | TubeScript" }, { property: "og:description", content: "How TubeScript handles your data. No accounts, no stored transcripts." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: () => (
     <Page title="Privacy Policy" intro="Short version: we don't collect personal data, and your history stays on your device.">
       <h2>Information we collect</h2>

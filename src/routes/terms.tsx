@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Page } from "@/components/SiteLayout";
 
 export const Route = createFileRoute("/terms")({
-  head: () => ({ meta: [{ title: "Terms of Service | TubeScript" }, { name: "description", content: "The terms for using the TubeScript YouTube transcript generator." }] }),
+  head: () => ({ meta: [{ title: "Terms of Service | TubeScript" }, { name: "description", content: "The terms for using the TubeScript YouTube transcript generator." }, { property: "og:title", content: "Terms of Service | TubeScript" }, { property: "og:description", content: "The terms for using the TubeScript YouTube transcript generator." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: () => (
     <Page title="Terms of Service">
       <p>By using TubeScript you agree to these terms.</p>

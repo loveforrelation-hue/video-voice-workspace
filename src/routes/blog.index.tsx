@@ -3,7 +3,7 @@ import { CATEGORIES, POSTS } from "@/lib/blog";
 
 export const Route = createFileRoute("/blog/")({
   validateSearch: (s: Record<string, unknown>) => ({ category: typeof s["category"] === "string" ? (s["category"] as string) : undefined }),
-  head: () => ({ meta: [{ title: "Blog – YouTube Transcript, Captions & SEO Tips | TubeScript" }, { name: "description", content: "Guides on YouTube transcripts, subtitles, content repurposing, YouTube SEO, translation and creator tips." }, { property: "og:title", content: "TubeScript Blog" }] }),
+  head: () => ({ meta: [{ title: "Blog – YouTube Transcript, Captions & SEO Tips | TubeScript" }, { name: "description", content: "Guides on YouTube transcripts, subtitles, content repurposing, YouTube SEO, translation and creator tips." }, { property: "og:title", content: "TubeScript Blog" }, { property: "og:description", content: "Guides on YouTube transcripts, subtitles, content repurposing, YouTube SEO, translation and creator tips." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: Blog,
 });
 

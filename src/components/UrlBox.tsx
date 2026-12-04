@@ -10,7 +10,7 @@ export function UrlBox({ compact = false }: { compact?: boolean }) {
   const go = (input: string, quiet = false) => {
     const id = extractVideoId(input);
     if (!id) { if (!quiet) toast.error("Please enter a valid YouTube link or video ID"); return; }
-    void navigate({ to: "/transcript/$videoId", params: { videoId: id } });
+    void navigate({ to: "/transcript/$videoId", params: { videoId: id }, search: { view: "story", query: "" } });
   };
   return (
     <form
