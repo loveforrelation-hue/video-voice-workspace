@@ -33,6 +33,7 @@ export function parseXml(xml: string): Segment[] {
 const CLIENTS = [
   { ua: "com.google.android.youtube/20.10.38 (Linux; U; Android 14)", client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 34, hl: "en" } },
   { ua: "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X)", client: { clientName: "IOS", clientVersion: "20.10.4", deviceMake: "Apple", deviceModel: "iPhone16,2", osName: "iPhone", osVersion: "18.3.2.22D82", hl: "en" } },
+  { ua: "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip", client: { clientName: "ANDROID_VR", clientVersion: "1.62.27", deviceMake: "Oculus", deviceModel: "Quest 3", androidSdkVersion: 32, osName: "Android", osVersion: "12L", hl: "en" } },
 ];
 
 async function player(videoId: string, c: (typeof CLIENTS)[number]): Promise<any> {
@@ -71,8 +72,10 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
     if (st?.status !== "OK") {
       const reason = String(st?.reason ?? "");
       if (j?.videoDetails?.isLive || /live/i.test(reason)) return { ok: false, error: "This live stream has no transcript yet. Try again after the stream ends." };
+      if (/not a bot/i.test(reason)) { cache.delete(videoId); return { ok: false, error: "YouTube is temporarily blocking our server for this video. Please try again in a few minutes, or try another video." }; }
       if (st?.status === "LOGIN_REQUIRED" && /private/i.test(reason)) return { ok: false, error: "This video is private." };
-      if (st?.status === "LOGIN_REQUIRED") return { ok: false, error: "YouTube is age- or sign-in-restricting this video, so its transcript can't be loaded." };
+      if (st?.status === "LOGIN_REQUIRED" && /age|inappropriate/i.test(reason)) return { ok: false, error: "This video is age-restricted on YouTube, so its transcript can't be loaded." };
+      if (st?.status === "LOGIN_REQUIRED") return { ok: false, error: "YouTube asked for sign-in for this video, so its transcript can't be loaded right now. Please try again shortly." };
       return { ok: false, error: reason ? `YouTube says: ${reason}` : "This video was not found or is private." };
     }
     if (cache.size > 300) cache.clear();
