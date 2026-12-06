@@ -37,3 +37,4 @@ use the editor.
 - All UI copy is English — why: user request.
 
 - Transcript view copy/formatting lives in a client-safe helper and playback uses YouTube’s IFrame Player API — why: every view shares tested copy behavior and a persistent player supports seeking and live time highlighting.
+- Mobile navigation uses an always-visible four-column icon/link grid in the shared header — why: primary pages stay one tap away without expanding a menu.

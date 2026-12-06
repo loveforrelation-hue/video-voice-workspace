@@ -4,7 +4,6 @@ export type TranscriptResult =
   | { ok: true; videoId: string; title: string; author: string; lengthSeconds: number; views: number; tracks: { code: string; name: string; auto: boolean }[]; translatable: { code: string; name: string }[]; lang: string; segments: Segment[] }
   | { ok: false; error: string };
 
-const RAPIDAPI_KEY = process.env.RAPIDAPI_KEY;
 const RAPIDAPI_HOST = "youtube-transcript-api.p.rapidapi.com"; // Agar host alag ho toh yahan badalna
 
 function decode(s: string) {
@@ -16,7 +15,16 @@ function decode(s: string) {
     .replace(/\s+/g, " ").trim();
 }
 
+export function parseXml(xml: string): Segment[] {
+  return Array.from(xml.matchAll(/<(p|text)\b([^>]*)>([\s\S]*?)<\/\1>/g), ([, tag, attrs = "", text = ""]) => {
+    const attr = (name: string) => Number(attrs.match(new RegExp(`\\b${name}="([^"]*)"`))?.[1] ?? 0);
+    const scale = tag === "p" ? 1000 : 1;
+    return { start: attr(tag === "p" ? "t" : "start") / scale, dur: attr(tag === "p" ? "d" : "dur") / scale, text: decode(text) };
+  }).filter(segment => segment.text.length > 0);
+}
+
 export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
+  const RAPIDAPI_KEY = process.env['RAPIDAPI_KEY'];
   try {
     if (!RAPIDAPI_KEY) {
       return { ok: false, error: "API key missing. Please configure RAPIDAPI_KEY." };

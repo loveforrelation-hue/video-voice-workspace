@@ -1,34 +1,39 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
-import { FileText, Moon, Sun, Menu, X } from "lucide-react";
+import { FileText, Moon, Sun, BookOpen, Info, Mail } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 const NAV = [
-  { to: "/", label: "Transcript Tool", search: undefined },
-  { to: "/blog", label: "Blog", search: { category: undefined } },
-  { to: "/about", label: "About", search: undefined },
-  { to: "/contact", label: "Contact", search: undefined },
+  { to: "/", label: "Transcript Tool", Icon: FileText, search: undefined },
+  { to: "/blog", label: "Blog", Icon: BookOpen, search: { category: undefined } },
+  { to: "/about", label: "About", Icon: Info, search: undefined },
+  { to: "/contact", label: "Contact", Icon: Mail, search: undefined },
 ] as const;
 
 export function SiteHeader() {
   const [dark, setDark] = useState(true);
-  const [open, setOpen] = useState(false);
   useEffect(() => { setDark(localStorage.getItem("ts-dark") !== "0"); }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", dark); }, [dark]);
   const link = "rounded-full border border-transparent px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:border-primary/30 hover:bg-accent hover:text-foreground";
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/75 shadow-sm backdrop-blur-xl">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-        <Link to="/" className="flex items-center gap-2 font-display text-lg font-extrabold tracking-tight"><span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-primary text-primary-foreground shadow-glow"><FileText className="h-4 w-4" /></span><span>Tube<span className="text-gradient">Script</span></span></Link>
+      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-3 py-2 md:flex md:justify-between md:px-4 md:py-3">
+        <Link to="/" className="flex min-w-0 items-center gap-2 font-display text-lg font-extrabold"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-primary text-primary-foreground shadow-glow"><FileText className="h-4 w-4" /></span><span className="truncate">Tube<span className="text-gradient">Script</span></span></Link>
         <nav className="hidden items-center gap-1 rounded-full border border-border bg-card p-1 md:flex">
           {NAV.map((n) => <Link key={n.to} to={n.to} search={n.search as never} className={link} activeProps={{ className: "bg-gradient-primary !text-primary-foreground shadow-glow" }} activeOptions={{ exact: n.to === "/" }}>{n.label}</Link>)}
         </nav>
-        <div className="flex items-center gap-2">
-          <button aria-label="Toggle dark mode" className="grid h-10 w-10 place-items-center rounded-full border border-primary/30 bg-card transition hover:rotate-12 hover:shadow-glow" onClick={() => { localStorage.setItem("ts-dark", dark ? "0" : "1"); setDark(!dark); }}>{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button variant="ghost" size="icon" aria-label="Toggle dark mode" title="Toggle dark mode" className="h-9 w-9 rounded-full border border-primary/30 bg-card transition hover:rotate-12 hover:shadow-glow md:h-10 md:w-10" onClick={() => { localStorage.setItem("ts-dark", dark ? "0" : "1"); setDark(!dark); }}>{dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</Button>
           <Link to="/" className="hidden rounded-xl bg-gradient-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-glow transition hover:-translate-y-0.5 sm:inline-flex">Try Free</Link>
-          <button aria-label="Menu" className="rounded-lg border border-border p-2 md:hidden" onClick={() => setOpen(!open)}>{open ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}</button>
         </div>
       </div>
-      {open && <nav className="flex flex-col border-t border-border px-4 py-2 md:hidden">{NAV.map((n) => <Link key={n.to} to={n.to} search={n.search as never} className={link} onClick={() => setOpen(false)}>{n.label}</Link>)}</nav>}
+      <nav aria-label="Main navigation" className="mx-auto grid max-w-7xl grid-cols-[1.4fr_1fr_1fr_1fr] gap-1.5 px-3 pb-2 md:hidden">
+        {NAV.map(({ to, label, search, Icon }) => (
+          <Button asChild variant="ghost" key={to} className="h-11 min-w-0 gap-1.5 rounded-lg border border-border bg-card px-1 text-[11px] font-semibold text-muted-foreground hover:border-primary/40 hover:bg-accent hover:text-foreground sm:text-sm">
+            <Link to={to} search={search as never} activeProps={{ className: "border-primary/40 bg-gradient-primary !text-primary-foreground shadow-sm" }} activeOptions={{ exact: to === "/" }}><Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 whitespace-normal text-center leading-tight">{label}</span></Link>
+          </Button>
+        ))}
+      </nav>
     </header>
   );
 }
