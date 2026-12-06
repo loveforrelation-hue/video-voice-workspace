@@ -1,12 +1,12 @@
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ClipboardPaste, Sparkles } from "lucide-react";
+import { ClipboardPaste, Copy, Sparkles } from "lucide-react";
 import { extractVideoId } from "@/lib/transcript-utils";
 
-export function UrlBox({ compact = false }: { compact?: boolean }) {
+export function UrlBox({ compact = false, initialValue = "" }: { compact?: boolean; initialValue?: string }) {
   const navigate = useNavigate();
-  const [url, setUrl] = useState("");
+  const [url, setUrl] = useState(initialValue);
   const go = (input: string, quiet = false) => {
     const id = extractVideoId(input);
     if (!id) { if (!quiet) toast.error("Please enter a valid YouTube link or video ID"); return; }
@@ -25,6 +25,20 @@ export function UrlBox({ compact = false }: { compact?: boolean }) {
           placeholder="Paste a YouTube link... (watch, youtu.be, shorts, live)"
           className={`min-w-0 flex-1 bg-transparent px-3 outline-hidden placeholder:text-muted-foreground ${compact ? "py-2.5 text-sm" : "py-3.5 text-base"}`}
         />
+        {url.trim() !== "" && (
+          <button
+            type="button"
+            aria-label="Copy this link"
+            title="Copy this link"
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary"
+            onClick={async () => {
+              try { await navigator.clipboard.writeText(url.trim()); toast.success("Link copied!"); }
+              catch { toast.error("Clipboard access was denied"); }
+            }}
+          >
+            <Copy className="h-4 w-4" /><span className="hidden sm:inline">Copy</span>
+          </button>
+        )}
         <button type="button" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-border bg-background/60 px-3 py-2.5 text-sm font-semibold text-foreground transition hover:border-primary" onClick={async () => { try { const t = await navigator.clipboard.readText(); setUrl(t); go(t); } catch { toast.error("Clipboard access was denied"); } }}>
           <ClipboardPaste className="h-4 w-4" />Paste
         </button>

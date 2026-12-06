@@ -2,7 +2,7 @@ import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react
 import { keepPreviousData, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { AlignLeft, BarChart3, BookOpen, Clock, Copy, Download, Sparkles, Eye, Languages, Loader2, Search, Timer, User, X, Play } from "lucide-react";
+import { AlignLeft, BarChart3, BookOpen, Clock, Copy, Download, Sparkles, Eye, Languages, Link2, Loader2, Search, Timer, User, X, Play } from "lucide-react";
 import { transcriptQuery } from "@/lib/transcript-query";
 import { keywords, paragraphs, summarize, toCSV, toSRT, toStory, toVTT, type Seg } from "@/lib/transcript-utils";
 import { Button } from "@/components/ui/button";
@@ -31,8 +31,8 @@ export const Route = createFileRoute("/transcript/$videoId")({
   component: TranscriptPage,
 });
 
-function Shell({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto max-w-4xl px-3 py-4 sm:px-4 sm:py-6"><UrlBox compact /><div className="mt-4">{children}</div></main>;
+function Shell({ children, videoUrl }: { children: React.ReactNode; videoUrl?: string }) {
+  return <main className="mx-auto max-w-4xl px-3 py-4 sm:px-4 sm:py-6"><UrlBox key={videoUrl ?? "new"} compact initialValue={videoUrl ?? ""} /><div className="mt-4">{children}</div></main>;
 }
 function Msg({ text }: { text: string }) {
   return <div className="rounded-2xl border border-border bg-card p-8 text-center"><p className="font-semibold">{text}</p><Link to="/" className="mt-4 inline-block text-primary">← Try another video</Link></div>;
@@ -70,7 +70,7 @@ function TranscriptPage() {
   const paras = useMemo(() => paragraphs(segs, 30), [segs]);
   const summary = useMemo(() => summarize(segs, 8), [segs]);
   const kws = useMemo(() => keywords(segs, 30), [segs]);
-  if (!data.ok) return <Shell><Msg text={data.error} /></Shell>;
+  if (!data.ok) return <Shell videoUrl={`https://youtu.be/${videoId}`}><Msg text={data.error} /></Shell>;
   const langs = data.translatable.filter((l) => l.name.toLowerCase().includes(q.toLowerCase()));
   const words = story ? story.split(/\s+/).length : 0;
   const mins = Math.max(1, data.lengthSeconds / 60);
@@ -112,7 +112,7 @@ function TranscriptPage() {
   );
 
   return (
-    <Shell>
+    <Shell videoUrl={`https://youtu.be/${videoId}`}>
       <article className="overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-xl">
         <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-3 p-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4 sm:p-4">
           <a href={`https://youtu.be/${videoId}`} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl"><img src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`} alt={data.title} fetchPriority="high" className="aspect-video w-full object-cover" /></a>
@@ -123,6 +123,7 @@ function TranscriptPage() {
               <span className="inline-flex items-center gap-1"><Eye className="h-3.5 w-3.5" />{data.views.toLocaleString()}</span>
               <span className="inline-flex items-center gap-1"><Timer className="h-3.5 w-3.5" />{hms(data.lengthSeconds)}</span>
               <span>{words.toLocaleString()} words</span>
+              <button type="button" title="Copy video link" aria-label="Copy video link" onClick={() => { void copyText(`https://youtu.be/${videoId}`, "Video link copied!"); }} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-accent px-2 py-0.5 text-primary transition hover:border-primary"><Link2 className="h-3.5 w-3.5" />Copy link</button>
             </div>
           </div>
         </div>
