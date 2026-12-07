@@ -6,14 +6,15 @@ export type TranscriptResult =
 
 export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
   try {
-    // Hum direct youtubetotranscript.com jaisi site ki API use karenge
-    // Ye unka internal API endpoint hai jo unki website chalata hai
-    const response = await fetch(`https://youtubetotranscript.com/transcript?v=${videoId}&current_language_code=en`, {
+    // Google Translate ka proxy use karke website ko access karenge
+    // Ye website ko lagta hai ki request Google se aa rahi hai, Vercel se nahi
+    const targetUrl = `https://youtubetotranscript.com/transcript?v=${videoId}`;
+    const proxyUrl = `https://translate.google.com/translate?sl=auto&tl=en&u=${encodeURIComponent(targetUrl)}`;
+
+    const response = await fetch(proxyUrl, {
       method: 'GET',
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
-        'Accept-Language': 'en-US,en;q=0.9'
       }
     });
 
@@ -23,14 +24,11 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
 
     const htmlText = await response.text();
     
-    // HTML se data nikalne ke liye DOM parser use karenge (Vercel supports it)
-    // Kyunki HTML me transcript span tags me hota hai
+    // Google Translate ke HTML me se transcript data nikalna
+    const segments: Segment[] = [];
     const cleanHtml = htmlText.replace(/\n/g, '').replace(/\r/g, '');
     
-    // Regex se data extract karte hain (Simpler than installing cheerio)
-    const segments: Segment[] = [];
-    
-    // Pattern 1: span tags with data-start
+    // Data extract karne ka pattern
     const regex1 = /<span[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*>(.*?)<\/span>/g;
     let match;
     
@@ -40,43 +38,19 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       let text = match[3].replace(/<[^>]+>/g, '').trim();
       
       if (text) {
-        // HTML entities decode karo
         text = text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         segments.push({ start, dur, text });
       }
-    }
-
-    // Agar pattern 1 se nahi mila, toh purana tarika (script json se) try karo
-    if (segments.length === 0) {
-       // Some sites JSON data inject karti hain HTML me
-       const jsonMatch = cleanHtml.match(/var transcriptData = (\[.*?\]);/s);
-       if (jsonMatch) {
-           try {
-               const parsed = JSON.parse(jsonMatch[1]);
-               parsed.forEach((item: any) => {
-                   segments.push({
-                       start: item.start,
-                       dur: item.duration,
-                       text: item.text
-                   });
-               });
-           } catch (e) {}
-       }
     }
 
     if (segments.length === 0) {
       return { ok: false, error: "Transcript nahi mil paya. Ho sakta hai is video me captions na hon." };
     }
 
-    // Basic metadata extract karne ki koshish karo HTML se
-    let title = "YouTube Video";
-    const titleMatch = cleanHtml.match(/<title>(.*?)<\/title>/);
-    if (titleMatch) title = titleMatch[1].replace(" - YouTube Transcript", "").trim();
-
     return {
       ok: true,
       videoId,
-      title,
+      title: "YouTube Video",
       author: "Unknown",
       lengthSeconds: segments[segments.length - 1].start + segments[segments.length - 1].dur,
       views: 0,
