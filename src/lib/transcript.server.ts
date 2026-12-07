@@ -1,3 +1,5 @@
+import { Redis } from '@upstash/redis';
+
 export type Segment = { start: number; dur: number; text: string };
 export type Track = { code: string; name: string; auto: boolean; url: string };
 export type TranscriptResult =
@@ -7,39 +9,41 @@ export type TranscriptResult =
 const APIFY_TOKEN = process.env.APIFY_TOKEN;
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY;
 
+// Upstash Redis setup
+const redis = Redis.fromEnv();
+
 export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
   try {
-    if (!APIFY_TOKEN) {
-      return { ok: false, error: "Apify token missing. Please add APIFY_TOKEN in Vercel." };
+    // 1. CACHE CHECK (Sabse pehle check karo)
+    const cachedData = await redis.get(`transcript:${videoId}`);
+    if (cachedData) {
+        console.log("Serving from Cache!");
+        return typeof cachedData === 'string' ? JSON.parse(cachedData) : cachedData as TranscriptResult;
     }
 
-    // 1. Apify se Transcript Mangwao (Jo pehle chal raha tha)
+    if (!APIFY_TOKEN) {
+      return { ok: false, error: "Apify token missing." };
+    }
+
+    // 2. APIFY SE DATA LAO
     const response = await fetch(`https://api.apify.com/v2/acts/pintostudio~youtube-transcript-scraper/run-sync-get-dataset-items?token=${APIFY_TOKEN}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
         targetLanguage: lang || 'en'
       }),
     });
 
-    if (!response.ok) {
-      return { ok: false, error: "Apify server error. Please try again." };
-    }
+    if (!response.ok) return { ok: false, error: "Apify server error." };
 
     const responseData = await response.json();
-    
-    // Smart Extraction (Jo pehle chal raha tha)
     let items = [];
     if (Array.isArray(responseData)) items = responseData;
     else if (responseData && Array.isArray(responseData.data)) items = responseData.data;
     else if (responseData && Array.isArray(responseData.items)) items = responseData.items;
 
-    if (items.length === 0) {
-      return { ok: false, error: "Apify se data nahi aaya." };
-    }
+    if (items.length === 0) return { ok: false, error: "Data nahi aaya." };
 
     const firstItem = items[0];
     let rawSegments = [];
@@ -50,7 +54,6 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
     else if (firstItem.start !== undefined) rawSegments = items;
 
     const segments: Segment[] = [];
-    
     rawSegments.forEach((seg: any) => {
         if (seg.start !== undefined && seg.text !== undefined) {
             segments.push({
@@ -61,12 +64,15 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
         }
     });
 
+    // 3. AGAR CAPTIONS NAHI HAIN (Dhyan se padh)
     if (segments.length === 0) {
-      return { ok: false, error: "Transcript parse nahi ho paya." };
+      const errorResult: TranscriptResult = { ok: false, error: "Is video me captions nahi hain." };
+      // Error ko bhi 1 ghante ke liye cache kar do, taaki baar baar Apify ka credit na kate
+      await redis.setex(`transcript:${videoId}`, 3600, JSON.stringify(errorResult));
+      return errorResult;
     }
 
-    // 2. Title aur Author Nikaalne ka Best Tarika (Teri purani YouTube API Key se)
-    // Ye 100% chalega kyunki Apify + YouTube API dono free hain
+    // 4. YOUTUBE API SE METADATA
     let title = "YouTube Video";
     let author = "Unknown";
     let views = 0;
@@ -83,12 +89,10 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
                     views = Number(video.statistics.viewCount || 0);
                 }
             }
-        } catch (e) {
-            console.error("YouTube API fetch failed");
-        }
+        } catch (e) {}
     }
 
-    return {
+    const finalResult: TranscriptResult = {
       ok: true,
       videoId,
       title,
@@ -101,8 +105,12 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       segments
     };
 
+    // 5. SUCCESS DATA CACHE ME SAVE (7 Din ke liye)
+    await redis.setex(`transcript:${videoId}`, 604800, JSON.stringify(finalResult));
+
+    return finalResult;
+
   } catch (e: any) {
-    console.error("Apify Fetch Error:", e);
-    return { ok: false, error: "Server error. Please try again." };
+    return { ok: false, error: "Server error." };
   }
 }
