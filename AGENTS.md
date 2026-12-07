@@ -33,6 +33,7 @@ use the editor.
 - Transcript analysis (summary, keywords, exports) runs client-side in src/lib/transcript-utils.ts — why: fast, free, no AI cost.
 - Site header/footer live in src/components/SiteLayout.tsx and wrap every route from __root.tsx — why: one shared nav for tool, blog and info pages.
 - Blog posts and categories are static data in src/lib/blog.ts — why: no backend needed; add posts there.
+- Blog content uses a scoped editorial token palette — why: restrained blog styling must not change the transcript tool or shared navigation.
 - Transcript defaults to the video's spoken language (the auto-generated track's language) unless the user picks one — why: auto language detection.
 - All UI copy is English — why: user request.
 
