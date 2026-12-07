@@ -17,24 +17,31 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
 
     const data = await proxyRes.json();
     
-    // Data check
-    if (data?.error) {
-        return { ok: false, error: data.error };
+    // Check karo status
+    if (data?.playabilityStatus?.status !== "OK") {
+        return { ok: false, error: data?.playabilityStatus?.reason || "Video blocked or private." };
     }
 
+    // Captions list nikaalo
     const rawCaptions = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    
     if (rawCaptions.length === 0) {
-      return { ok: false, error: "Is video me koi captions/transcript available nahi hai." };
+      return { ok: false, error: "Is video me koi captions/transcript available nahi hai. (Ya YouTube ne block kiya hai)." };
     }
 
     const track = rawCaptions.find((t: any) => t.languageCode === lang) || rawCaptions[0];
     const captionUrl = `${track.baseUrl}${tlang ? `&tlang=${tlang}` : ""}`;
 
+    // Ab captions (XML) download karo
     const xmlRes = await fetch(captionUrl);
+    if (!xmlRes.ok) {
+        return { ok: false, error: "Transcript download nahi ho paya." };
+    }
+    
     const xmlData = await xmlRes.text();
 
     if (!xmlData || xmlData.trim() === "") {
-      return { ok: false, error: "Transcript download nahi ho paya." };
+      return { ok: false, error: "Transcript empty hai." };
     }
 
     const segments: Segment[] = [];
@@ -53,7 +60,7 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
     }
 
     if (segments.length === 0) {
-      return { ok: false, error: "Transcript empty hai." };
+      return { ok: false, error: "Transcript is empty or could not be parsed." };
     }
 
     const d = data.videoDetails ?? {};
@@ -64,7 +71,11 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       author: String(d.author ?? "Unknown"),
       lengthSeconds: Number(d.lengthSeconds ?? 0),
       views: Number(d.viewCount ?? 0),
-      tracks: rawCaptions.map((t: any) => ({ code: t.languageCode, name: t.name?.simpleText || t.languageCode, auto: t.kind === 'asr' })),
+      tracks: rawCaptions.map((t: any) => ({ 
+          code: t.languageCode, 
+          name: t.name?.simpleText || t.languageCode, 
+          auto: t.kind === 'asr' 
+      })),
       translatable: [{ code: "en", name: "English" }],
       lang: lang || track.languageCode,
       segments
