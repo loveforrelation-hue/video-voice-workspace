@@ -12,15 +12,15 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       return { ok: false, error: "Apify token missing. Please add APIFY_TOKEN in Vercel." };
     }
 
-    // Apify Actor ko sahi format me request bhejo
+    // Apify Actor ko exact wahi format bhej rahe hain jo uske Dashboard par hai
     const response = await fetch(`https://api.apify.com/v2/acts/pintostudio~youtube-transcript-scraper/run-sync-get-dataset-items?token=${APIFY_TOKEN}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
-      // Is actor ko 'urls' array format me data chahiye hota hai
       body: JSON.stringify({
-        urls: [`https://www.youtube.com/watch?v=${videoId}`],
+        videoUrl: `https://www.youtube.com/watch?v=${videoId}`,
+        targetLanguage: lang || 'en'
       }),
     });
 
@@ -51,6 +51,9 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
         });
     } else if (item.transcript && typeof item.transcript === 'string') {
         segments.push({ start: 0, dur: 0, text: item.transcript });
+    } else if (item.data && item.data.transcript) {
+        // Kabhi kabhi data nested hota hai
+        segments.push({ start: 0, dur: 0, text: item.data.transcript });
     }
 
     if (segments.length === 0) {
@@ -60,8 +63,8 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
     return {
       ok: true,
       videoId,
-      title: item.title || "YouTube Video",
-      author: item.channelName || "Unknown",
+      title: item.title || item.videoTitle || "YouTube Video",
+      author: item.channelName || item.author || "Unknown",
       lengthSeconds: segments[segments.length - 1].start + segments[segments.length - 1].dur,
       views: 0,
       tracks: [{ code: lang || "en", name: "English", auto: false }],
