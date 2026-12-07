@@ -4,80 +4,90 @@ export type TranscriptResult =
   | { ok: true; videoId: string; title: string; author: string; lengthSeconds: number; views: number; tracks: { code: string; name: string; auto: boolean }[]; translatable: { code: string; name: string }[]; lang: string; segments: Segment[] }
   | { ok: false; error: string };
 
-// 100% Working Public Piped API Servers (Regularly Maintained)
-const PIPED_SERVERS = [
-  "https://pipedapi.kavin.rocks",
-  "https://api.piped.yt",
-  "https://pipedapi.adminforge.de",
-  "https://pipedapi.leptons.xyz"
-];
-
 export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
-  for (const server of PIPED_SERVERS) {
-    try {
-      console.log(`Trying server: ${server}`);
-      
-      // Piped API se video ka data fetch karo
-      const res = await fetch(`${server}/streams/${videoId}`, {
-        signal: AbortSignal.timeout(8000)
-      });
-
-      if (!res.ok) continue;
-
-      const data = await res.json();
-      
-      // Check karo ki subtitles available hain ya nahi
-      if (!data.subtitles || data.subtitles.length === 0) {
-        continue; // Agar is server par nahi hai toh next try karo
+  try {
+    // Hum direct youtubetotranscript.com jaisi site ki API use karenge
+    // Ye unka internal API endpoint hai jo unki website chalata hai
+    const response = await fetch(`https://youtubetotranscript.com/transcript?v=${videoId}&current_language_code=en`, {
+      method: 'GET',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8',
+        'Accept-Language': 'en-US,en;q=0.9'
       }
+    });
 
-      // Pehla subtitle track uthao (usually original language)
-      const track = data.subtitles[0];
-      const captionUrl = track.url;
-
-      // Subtitle (XML) fetch karo
-      const xmlRes = await fetch(captionUrl, { signal: AbortSignal.timeout(8000) });
-      if (!xmlRes.ok) continue;
-      
-      const xmlData = await xmlRes.text();
-
-      // XML parse karo
-      const segments: Segment[] = [];
-      const p = /<text start="([\d.]+)"(?: dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g;
-      let m: RegExpExecArray | null;
-      
-      while ((m = p.exec(xmlData))) {
-        const text = m[3]
-          .replace(/<[^>]+>/g, "")
-          .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
-          .replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-          .replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n)))
-          .replace(/\s+/g, " ").trim();
-        
-        if (text) {
-          segments.push({ start: Number(m[1]), dur: Number(m[2] ?? 0), text });
-        }
-      }
-
-      if (segments.length > 0) {
-        return {
-          ok: true,
-          videoId,
-          title: data.title || "YouTube Video",
-          author: data.uploader || "Unknown",
-          lengthSeconds: data.duration || 0,
-          views: data.views || 0,
-          tracks: data.subtitles.map((s: any) => ({ code: s.code, name: s.name, auto: false })),
-          translatable: [{ code: "en", name: "English" }],
-          lang: track.code || "en",
-          segments,
-        };
-      }
-    } catch (e) {
-      console.warn(`Server ${server} failed. Trying next...`);
-      continue;
+    if (!response.ok) {
+       return { ok: false, error: "Server busy hai, kripya thodi der baad try karein." };
     }
-  }
 
-  return { ok: false, error: "Sabhi free servers busy hain. Kripya thodi der baad try karein." };
+    const htmlText = await response.text();
+    
+    // HTML se data nikalne ke liye DOM parser use karenge (Vercel supports it)
+    // Kyunki HTML me transcript span tags me hota hai
+    const cleanHtml = htmlText.replace(/\n/g, '').replace(/\r/g, '');
+    
+    // Regex se data extract karte hain (Simpler than installing cheerio)
+    const segments: Segment[] = [];
+    
+    // Pattern 1: span tags with data-start
+    const regex1 = /<span[^>]*data-start="([\d.]+)"[^>]*data-duration="([\d.]+)"[^>]*>(.*?)<\/span>/g;
+    let match;
+    
+    while ((match = regex1.exec(cleanHtml)) !== null) {
+      const start = parseFloat(match[1]);
+      const dur = parseFloat(match[2]);
+      let text = match[3].replace(/<[^>]+>/g, '').trim();
+      
+      if (text) {
+        // HTML entities decode karo
+        text = text.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+        segments.push({ start, dur, text });
+      }
+    }
+
+    // Agar pattern 1 se nahi mila, toh purana tarika (script json se) try karo
+    if (segments.length === 0) {
+       // Some sites JSON data inject karti hain HTML me
+       const jsonMatch = cleanHtml.match(/var transcriptData = (\[.*?\]);/s);
+       if (jsonMatch) {
+           try {
+               const parsed = JSON.parse(jsonMatch[1]);
+               parsed.forEach((item: any) => {
+                   segments.push({
+                       start: item.start,
+                       dur: item.duration,
+                       text: item.text
+                   });
+               });
+           } catch (e) {}
+       }
+    }
+
+    if (segments.length === 0) {
+      return { ok: false, error: "Transcript nahi mil paya. Ho sakta hai is video me captions na hon." };
+    }
+
+    // Basic metadata extract karne ki koshish karo HTML se
+    let title = "YouTube Video";
+    const titleMatch = cleanHtml.match(/<title>(.*?)<\/title>/);
+    if (titleMatch) title = titleMatch[1].replace(" - YouTube Transcript", "").trim();
+
+    return {
+      ok: true,
+      videoId,
+      title,
+      author: "Unknown",
+      lengthSeconds: segments[segments.length - 1].start + segments[segments.length - 1].dur,
+      views: 0,
+      tracks: [{ code: lang || "en", name: "English", auto: false }],
+      translatable: [{ code: "en", name: "English" }],
+      lang: lang || "en",
+      segments
+    };
+
+  } catch (e: any) {
+    console.error("Fetch Error:", e);
+    return { ok: false, error: "Server se connect nahi ho paya. Kripya try karein." };
+  }
 }
