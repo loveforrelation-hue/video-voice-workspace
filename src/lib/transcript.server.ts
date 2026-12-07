@@ -4,46 +4,47 @@ export type TranscriptResult =
   | { ok: true; videoId: string; title: string; author: string; lengthSeconds: number; views: number; tracks: { code: string; name: string; auto: boolean }[]; translatable: { code: string; name: string }[]; lang: string; segments: Segment[] }
   | { ok: false; error: string };
 
-const PROXY_URL = "https://yt-transcript-api.loveforrelation.workers.dev";
+const API_KEY = process.env.YOUTUBE_API_KEY;
 
 export async function fetchTranscript(videoId: string, lang?: string, tlang?: string): Promise<TranscriptResult> {
   try {
-    const proxyRes = await fetch(`${PROXY_URL}?videoId=${videoId}`);
-    
-    if (!proxyRes.ok) {
-       const errorData = await proxyRes.json();
-       return { ok: false, error: errorData.error || "Proxy server error." };
+    if (!API_KEY) {
+      return { ok: false, error: "API key missing. Please add YOUTUBE_API_KEY in Vercel." };
     }
 
-    const data = await proxyRes.json();
+    // 1. Video Details nikaalo
+    const detailsRes = await fetch(`https://www.googleapis.com/youtube/v3/videos?id=${videoId}&part=snippet,statistics&key=${API_KEY}`);
+    if (!detailsRes.ok) return { ok: false, error: "API Limit reached or invalid key." };
     
-    // Check karo status
-    if (data?.playabilityStatus?.status !== "OK") {
-        return { ok: false, error: data?.playabilityStatus?.reason || "Video blocked or private." };
-    }
-
-    // Captions list nikaalo
-    const rawCaptions = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks ?? [];
+    const detailsData = await detailsRes.json();
+    if (!detailsData.items || detailsData.items.length === 0) return { ok: false, error: "Video not found." };
     
-    if (rawCaptions.length === 0) {
-      return { ok: false, error: "Is video me koi captions/transcript available nahi hai. (Ya YouTube ne block kiya hai)." };
-    }
+    const video = detailsData.items[0];
+    const title = video.snippet.title;
+    const author = video.snippet.channelTitle;
+    const views = Number(video.statistics.viewCount || 0);
 
-    const track = rawCaptions.find((t: any) => t.languageCode === lang) || rawCaptions[0];
-    const captionUrl = `${track.baseUrl}${tlang ? `&tlang=${tlang}` : ""}`;
+    // 2. Direct YouTube timedtext endpoint se captions fetch karo
+    // Ye Google ka official endpoint hai, isliye isme koi bot-block nahi hota
+    const captionUrl = tlang 
+      ? `https://www.youtube.com/api/timedtext?lang=${tlang}&v=${videoId}` 
+      : `https://www.youtube.com/api/timedtext?lang=en&v=${videoId}`;
+      
+    let xmlRes = await fetch(captionUrl);
+    let xmlData = await xmlRes.text();
 
-    // Ab captions (XML) download karo
-    const xmlRes = await fetch(captionUrl);
-    if (!xmlRes.ok) {
-        return { ok: false, error: "Transcript download nahi ho paya." };
+    // Agar English me nahi mila toh default (jo bhi ho) try karo
+    if (!xmlData || xmlData.trim() === "") {
+      const fallbackUrl = `https://www.youtube.com/api/timedtext?v=${videoId}`;
+      xmlRes = await fetch(fallbackUrl);
+      xmlData = await xmlRes.text();
     }
-    
-    const xmlData = await xmlRes.text();
 
     if (!xmlData || xmlData.trim() === "") {
-      return { ok: false, error: "Transcript empty hai." };
+      return { ok: false, error: "Is video me koi captions/transcript available nahi hai." };
     }
 
+    // 3. XML ko parse karo
     const segments: Segment[] = [];
     const p = /<text start="([\d.]+)"(?: dur="([\d.]+)")?[^>]*>([\s\S]*?)<\/text>/g;
     let m: RegExpExecArray | null;
@@ -60,29 +61,24 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
     }
 
     if (segments.length === 0) {
-      return { ok: false, error: "Transcript is empty or could not be parsed." };
+      return { ok: false, error: "Transcript empty hai." };
     }
 
-    const d = data.videoDetails ?? {};
     return {
       ok: true,
       videoId,
-      title: String(d.title ?? "YouTube Video"),
-      author: String(d.author ?? "Unknown"),
-      lengthSeconds: Number(d.lengthSeconds ?? 0),
-      views: Number(d.viewCount ?? 0),
-      tracks: rawCaptions.map((t: any) => ({ 
-          code: t.languageCode, 
-          name: t.name?.simpleText || t.languageCode, 
-          auto: t.kind === 'asr' 
-      })),
+      title,
+      author,
+      lengthSeconds: segments[segments.length - 1].start + segments[segments.length - 1].dur,
+      views,
+      tracks: [{ code: lang || "en", name: "English", auto: false }],
       translatable: [{ code: "en", name: "English" }],
-      lang: lang || track.languageCode,
-      segments
+      lang: tlang || lang || "en",
+      segments,
     };
 
   } catch (e: any) {
-    console.error("Fetch Error:", e);
-    return { ok: false, error: "Server se connect nahi ho paya." };
+    console.error(e);
+    return { ok: false, error: "Server error. Please try again." };
   }
 }
