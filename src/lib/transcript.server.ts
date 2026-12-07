@@ -12,60 +12,56 @@ export async function fetchTranscript(videoId: string, lang?: string, tlang?: st
       return { ok: false, error: "Apify token missing. Please add APIFY_TOKEN in Vercel." };
     }
 
-    // Apify Actor ko request bhejo
+    // Apify Actor ko sahi format me request bhejo
     const response = await fetch(`https://api.apify.com/v2/acts/pintostudio~youtube-transcript-scraper/run-sync-get-dataset-items?token=${APIFY_TOKEN}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      // Is actor ko 'urls' array format me data chahiye hota hai
       body: JSON.stringify({
-        url: `https://www.youtube.com/watch?v=${videoId}`,
-        lang: lang || 'en'
+        urls: [`https://www.youtube.com/watch?v=${videoId}`],
       }),
     });
 
     if (!response.ok) {
       const errText = await response.text();
       console.error("Apify Error:", errText);
-      return { ok: false, error: "Apify server busy. Please try again." };
+      return { ok: false, error: "Apify server error. Please try again." };
     }
 
     const data = await response.json();
 
-    if (!data || data.length === 0) {
-      return { ok: false, error: "Is video ka transcript nahi mil paya." };
+    if (!data || data.length === 0 || data[0].error) {
+       const errorMsg = data?.[0]?.error || "Transcript data empty hai.";
+       return { ok: false, error: `Apify says: ${errorMsg}` };
     }
 
     const item = data[0];
-
-    if (item.error || !item.transcript) {
-       return { ok: false, error: item.error || "Transcript data empty hai." };
-    }
-
     const segments: Segment[] = [];
     
-    // Data parse karo
-    if (Array.isArray(item.transcript)) {
+    // Apify se aaya hua data parse karo
+    if (item.transcript && Array.isArray(item.transcript)) {
         item.transcript.forEach((seg: any) => {
             segments.push({
-                start: parseFloat(seg.start || 0),
-                dur: parseFloat(seg.dur || 0),
+                start: seg.start || 0,
+                dur: seg.dur || 0,
                 text: seg.text || ""
             });
         });
-    } else if (typeof item.transcript === 'string') {
+    } else if (item.transcript && typeof item.transcript === 'string') {
         segments.push({ start: 0, dur: 0, text: item.transcript });
     }
 
     if (segments.length === 0) {
-      return { ok: false, error: "Transcript parse nahi ho paya." };
+      return { ok: false, error: "Transcript data parse nahi ho paya." };
     }
 
     return {
       ok: true,
       videoId,
       title: item.title || "YouTube Video",
-      author: item.author || "Unknown",
+      author: item.channelName || "Unknown",
       lengthSeconds: segments[segments.length - 1].start + segments[segments.length - 1].dur,
       views: 0,
       tracks: [{ code: lang || "en", name: "English", auto: false }],
